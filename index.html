@@ -281,6 +281,7 @@
     <div class="pbRow"><span>위 끝</span><input id="sbTop" type="range" min="-0.5" max="1" step="0.01" value="0" style="flex:1"><output id="sbTopOut">0%</output></div>
     <div class="pbRow"><span>아래 끝</span><input id="sbBot" type="range" min="-0.5" max="1" step="0.01" value="0" style="flex:1"><output id="sbBotOut">0%</output></div>
     <div class="pbRow"><button id="sbReset">원래 길이로</button><button id="sbNext">다음 기둥 ▶</button></div>
+    <div class="pbRow"><span class="pbHint">기둥 위쪽·아래쪽을 잡고 끌어도 됩니다</span></div>
     <div class="pbRow"><span class="pbHint" id="sbInfo">+ 늘이기 · − 줄이기</span></div>
   </div>
   <div id="dropOverlay">여기에 놓으세요</div>
@@ -2430,12 +2431,57 @@ $('exportBtn').onclick = exportPNG;
   const el = renderer.domElement, rectEl = $('selRect');
   let down = null, boxing = false;
   // 직교 보기에서는 그냥 드래그, 자유 시점에서는 Shift+드래그가 상자 선택 (그냥 드래그는 회전)
+  // 계단 색 기둥을 잡고 위아래로 끌면 길이 조절: 기둥 위쪽 절반을 잡으면 위 끝, 아래쪽 절반이면 아래 끝
+  let shaftDrag = null;
+  const shaftAt = (e) => {
+    if (!S.shaft || !shafts.children.length) return null;
+    const r = el.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    // 기둥은 반투명이라 슬래브 뒤에서도 보이므로, 광선이 기둥을 지나면 기둥을 고름 (단, 맨 앞이 계단 자체면 계단)
+    const hits = ray.intersectObjects([...parts.filter((p) => p.mesh.visible).map((p) => p.mesh), ...shafts.children], false);
+    const sh = hits.find((h) => h.object.userData.shaftKey);
+    if (!sh) return null;
+    if (hits[0].object.userData.shaft && !hits[0].object.userData.shaftKey) return null;
+    return sh;
+  };
   el.addEventListener('pointerdown', (e) => {
     down = { x: e.clientX, y: e.clientY, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey };
+    shaftDrag = null;
+    const sh = e.button === 0 && !down.shift && !down.ctrl ? shaftAt(e) : null;
+    if (sh) {
+      const m = sh.object; m.geometry.computeBoundingBox();
+      const bb = m.geometry.boundingBox, loc = m.worldToLocal(sh.point.clone());
+      const end = loc.y > (bb.min.y + bb.max.y) / 2 ? 'top' : 'bot';
+      // 화면에서 1px 끌 때 높이가 얼마나 바뀌는지
+      const r = el.getBoundingClientRect(), c = bb.getCenter(new THREE.Vector3());
+      const a = m.localToWorld(c.clone()).project(camera), b2 = m.localToWorld(c.clone().setY(c.y + 1)).project(camera);
+      const pxPerUnit = Math.max(Math.abs((b2.y - a.y) / 2 * r.height), 1e-6);
+      const key = m.userData.shaftKey, adj = Object.assign({ top: 0, bot: 0 }, shaftAdj.get(key));
+      shaftDrag = { key, end, start: adj[end], pxPerUnit };
+      selectPart(null); selectShaft(key);
+      controls.enabled = false; boxing = false;
+      e.stopPropagation();
+      el.style.cursor = 'ns-resize';
+      return;
+    }
     boxing = e.button === 0 && model && (S.view !== 'free' || e.shiftKey);
     if (boxing) controls.enabled = false;
   }, { capture: true });
+  el.addEventListener('pointermove', (e) => {
+    if (down || !S.shaft || !shafts.children.length) return;
+    el.style.cursor = shaftAt(e) ? 'ns-resize' : '';
+  });
   window.addEventListener('pointermove', (e) => {
+    if (down && shaftDrag) {
+      const Hs = Math.max((S.size && S.size.y) || 1, 1e-6);
+      const dUnits = (down.y - e.clientY) / shaftDrag.pxPerUnit;   // 위로 끌면 +
+      let v = shaftDrag.start + (shaftDrag.end === 'top' ? dUnits : -dUnits) / Hs;
+      v = Math.max(-0.5, Math.min(1, v));
+      const a = Object.assign({ top: 0, bot: 0 }, shaftAdj.get(shaftDrag.key)); a[shaftDrag.end] = v; shaftAdj.set(shaftDrag.key, a);
+      drawShafts(); selectShaft(shaftDrag.key);
+      return;
+    }
     if (!down || !boxing) return;
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
     if (Math.hypot(dx, dy) < 5) { rectEl.style.display = 'none'; return; }
@@ -2448,6 +2494,7 @@ $('exportBtn').onclick = exportPNG;
   });
   window.addEventListener('pointerup', (e) => {
     if (!down) return;
+    if (shaftDrag) { shaftDrag = null; down = null; controls.enabled = true; el.style.cursor = ''; return; }
     const d = down; down = null;
     const wasBox = boxing; boxing = false; controls.enabled = true;
     rectEl.style.display = 'none';
@@ -2460,7 +2507,6 @@ $('exportBtn').onclick = exportPNG;
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, camera);
       const hit = ray.intersectObjects([...parts.filter((p) => p.mesh.visible).map((p) => p.mesh), ...(S.shaft ? shafts.children : [])], false)[0];
-      if (hit && hit.object.userData.shaftKey && !add) { selectPart(null); selectShaft(hit.object.userData.shaftKey); return; }
       if (selShaft) selectShaft(null);
       const p = hit ? parts.find((q) => q.mesh === hit.object) : null;
       if (add) { if (p) selectPart(p, true); } else selectPart(p || null);
