@@ -88,6 +88,8 @@
   .pbHead{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px}
   .pbHead b{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pbHead button{border:0;background:none;font-size:18px;cursor:pointer;line-height:1}
+  #shaftBox{position:absolute;left:16px;bottom:16px;width:290px;background:rgba(255,255,255,.96);border:1px solid var(--ink);padding:10px 12px;font-size:12px;display:none;z-index:5}
+  #shaftBox output{min-width:44px;text-align:right;font-family:var(--mono)}
   .pbRow{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;color:var(--mute)}
   #partBox button{font:inherit;font-size:12px}
   .pbRow button,#pbDirs button{border:1px solid var(--rule);background:#fff;border-radius:4px;padding:5px 8px;cursor:pointer;color:var(--ink)}
@@ -212,6 +214,7 @@
       <label for="shaftColor">색·투명도</label>
       <span style="display:flex;gap:8px;align-items:center;flex:1;justify-content:flex-end"><input id="shaftColor" type="color" value="#c9a99a"><input id="shaftOp" type="range" min="0.05" max="0.9" step="0.05" value="0.35" style="max-width:110px"><output id="shaftOpOut">35%</output></span>
     </div>
+    <div class="row"><label>기둥 길이</label><button class="ghost" id="shaftLenBtn" title="기둥을 직접 클릭해도 됩니다">길이 조절</button></div>
     <div class="row"><label for="edges">모서리 선 표시</label><input id="edges" type="checkbox" checked></div>
     <div class="row">
       <label for="lw">선 굵기</label>
@@ -273,6 +276,13 @@
     <div class="pbRow"><button id="pbShaft" title="고른 부재를 수직 동선(계단·엘리베이터)으로 지정하거나 해제">수직 동선: 꺼짐</button><button id="pbDelete" title="Delete 키로도 지울 수 있어요">지우기</button></div>
     <div class="pbRow"><button id="pbReset">자동으로 되돌리기</button><span class="pbHint">Shift: 더하기 · Del: 지우기 · Ctrl+Z</span></div>
   </div>
+  <div id="shaftBox">
+    <div class="pbHead"><b>계단 색 기둥</b><button id="sbClose" title="닫기">×</button></div>
+    <div class="pbRow"><span>위 끝</span><input id="sbTop" type="range" min="-0.5" max="1" step="0.01" value="0" style="flex:1"><output id="sbTopOut">0%</output></div>
+    <div class="pbRow"><span>아래 끝</span><input id="sbBot" type="range" min="-0.5" max="1" step="0.01" value="0" style="flex:1"><output id="sbBotOut">0%</output></div>
+    <div class="pbRow"><button id="sbReset">원래 길이로</button><button id="sbNext">다음 기둥 ▶</button></div>
+    <div class="pbRow"><span class="pbHint" id="sbInfo">+ 늘이기 · − 줄이기</span></div>
+  </div>
   <div id="dropOverlay">여기에 놓으세요</div>
   <div id="loading">LOADING</div>
   <div id="toast"></div>
@@ -332,6 +342,9 @@ const upFix = new THREE.Group(); turn.add(upFix);
 const guides = new THREE.Group(); turn.add(guides);
 const shafts = new THREE.Group(); turn.add(shafts);   // 수직 동선 색 기둥
 const shaftMat = new THREE.MeshBasicMaterial({ color: 0xc9a99a, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide });
+const shaftSelMat = new THREE.MeshBasicMaterial({ color: 0xf2a57a, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+const shaftAdj = new Map();   // 기둥 자리 → { top, bot } 길이 조절
+let selShaft = null;
 let model = null;
 let edgeObjs = [];
 let parts = [];   // 분해 단위(메시)와 원래 위치 정보
@@ -444,7 +457,7 @@ function setModel(obj, fileUp, name) {
   S.fileUp = fileUp;
   S.name = name;
   S.forceSplit = false;
-  overrides.clear(); noSplit.clear(); hidden.clear(); envForce.clear();
+  overrides.clear(); noSplit.clear(); hidden.clear(); envForce.clear(); shaftAdj.clear(); selShaft = null;
   hist.past = []; hist.future = [];
   $('pName').value = name;
   build();
@@ -1724,7 +1737,14 @@ function drawShafts() {
   }
   const groups = new Map();
   rects.forEach((r, i) => { const k = fd(i); const g = groups.get(k); if (!g) groups.set(k, { ...r }); else Object.assign(g, { u0: Math.min(g.u0, r.u0), u1: Math.max(g.u1, r.u1), v0: Math.min(g.v0, r.v0), v1: Math.max(g.v1, r.v1), y0: Math.min(g.y0, r.y0), y1: Math.max(g.y1, r.y1) }); });
+  // 기둥 길이 조절: 기둥마다 위·아래 끝을 건물 높이 비율만큼 늘이거나(+) 줄임(−)
+  const Hs = Math.max((S.size && S.size.y) || 1, 1e-6);
+  const sc = Math.max(S.radius || 1, 1e-6) * 0.02;
   for (const g of groups.values()) {
+    const key = [g.u0, g.u1, g.v0, g.v1].map((x) => Math.round(x / sc)).join(',');
+    const adj = shaftAdj.get(key) || { top: 0, bot: 0 };
+    g.y1 += adj.top * Hs; g.y0 -= adj.bot * Hs;
+    if (g.y1 - g.y0 < 0.01 * Hs) { const mid = (g.y0 + g.y1) / 2; g.y0 = mid - 0.005 * Hs; g.y1 = mid + 0.005 * Hs; }
     const P = (u, v, y) => [U.x * u + V.x * v, y, U.z * u + V.z * v];
     const c = [P(g.u0, g.v0, 0), P(g.u1, g.v0, 0), P(g.u1, g.v1, 0), P(g.u0, g.v1, 0)];
     const pos = [];
@@ -1735,7 +1755,8 @@ function drawShafts() {
     quad(at(c[0], g.y0), at(c[1], g.y0), at(c[2], g.y0), at(c[3], g.y0));
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    const m = new THREE.Mesh(geo, shaftMat);
+    const m = new THREE.Mesh(geo, key === selShaft ? shaftSelMat : shaftMat);
+    m.userData.shaftKey = key;
     m.renderOrder = 2;
     shafts.add(m);
   }
@@ -2355,8 +2376,39 @@ $('cFill').oninput = (e) => { fillMat.color.set(e.target.value); };
 $('cBg').oninput = (e) => { scene.background.set(e.target.value); };
 $('upAxis').onchange = (e) => { S.upAxis = e.target.value; build(); };
 $('sectors').onchange = (e) => { S.sectors = +e.target.value; build(); };
-$('shaftOn').onchange = (e) => { S.shaft = e.target.checked; applyStyle(); drawShafts(); };
+$('shaftOn').onchange = (e) => { S.shaft = e.target.checked; if (!S.shaft) selectShaft(null); applyStyle(); drawShafts(); };
 $('shaftColor').oninput = (e) => { shaftMat.color.set(e.target.value); applyStyle(); };
+// 계단 색 기둥 하나 골라 길이 조절 (기둥마다 따로)
+const fmtLen = (v) => (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
+function selectShaft(key) {
+  selShaft = key;
+  shafts.children.forEach((c) => { c.material = c.userData.shaftKey === key ? shaftSelMat : shaftMat; });
+  $('shaftBox').style.display = key ? 'block' : 'none';
+  if (!key) return;
+  const keys = shafts.children.map((c) => c.userData.shaftKey);
+  $('sbNext').style.display = keys.length > 1 ? '' : 'none';
+  $('sbInfo').textContent = (keys.length > 1 ? `기둥 ${keys.indexOf(key) + 1} / ${keys.length} · ` : '') + '+ 늘이기 · − 줄이기';
+  const a = shaftAdj.get(key) || { top: 0, bot: 0 };
+  $('sbTop').value = a.top; $('sbTopOut').textContent = fmtLen(a.top);
+  $('sbBot').value = a.bot; $('sbBotOut').textContent = fmtLen(a.bot);
+}
+const setAdj = (k, v) => {
+  if (!selShaft) return;
+  const a = Object.assign({ top: 0, bot: 0 }, shaftAdj.get(selShaft)); a[k] = v; shaftAdj.set(selShaft, a);
+  $(k === 'top' ? 'sbTopOut' : 'sbBotOut').textContent = fmtLen(v);
+  drawShafts();
+};
+$('sbTop').oninput = (e) => setAdj('top', +e.target.value);
+$('sbBot').oninput = (e) => setAdj('bot', +e.target.value);
+$('sbReset').onclick = () => { if (selShaft) { shaftAdj.delete(selShaft); drawShafts(); selectShaft(selShaft); } };
+$('sbClose').onclick = () => selectShaft(null);
+$('sbNext').onclick = () => { const keys = shafts.children.map((c) => c.userData.shaftKey); if (keys.length) selectShaft(keys[(keys.indexOf(selShaft) + 1) % keys.length]); };
+$('shaftLenBtn').onclick = () => {
+  if (!S.shaft) { S.shaft = true; $('shaftOn').checked = true; applyStyle(); drawShafts(); }
+  const k = shafts.children[0] && shafts.children[0].userData.shaftKey;
+  if (!k) { toast('계단 색 기둥이 없어요. 계단을 고른 뒤 \'수직 동선\'을 켜 주세요.', 3500); return; }
+  selectPart(null); selectShaft(selShaft && shafts.children.some((c) => c.userData.shaftKey === selShaft) ? selShaft : k);
+};
 $('shaftOp').oninput = (e) => { shaftMat.opacity = +e.target.value; $('shaftOpOut').textContent = Math.round(e.target.value * 100) + '%'; };
 $('autoGlass').onchange = (e) => {
   S.autoGlass = e.target.checked;
@@ -2407,7 +2459,9 @@ $('exportBtn').onclick = exportPNG;
       if (e.target !== el) return;
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, camera);
-      const hit = ray.intersectObjects(parts.filter((p) => p.mesh.visible).map((p) => p.mesh), false)[0];
+      const hit = ray.intersectObjects([...parts.filter((p) => p.mesh.visible).map((p) => p.mesh), ...(S.shaft ? shafts.children : [])], false)[0];
+      if (hit && hit.object.userData.shaftKey && !add) { selectPart(null); selectShaft(hit.object.userData.shaftKey); return; }
+      if (selShaft) selectShaft(null);
       const p = hit ? parts.find((q) => q.mesh === hit.object) : null;
       if (add) { if (p) selectPart(p, true); } else selectPart(p || null);
       return;
