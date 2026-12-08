@@ -1,0 +1,2666 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>AXO · 3D 모델 엑소노메트릭 / 아이소메트릭 생성기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root{
+    --paper:#f4f2ed; --panel:#fbfaf7; --ink:#1b1b1a; --mute:#77736a; --rule:#dcd8ce;
+    --accent:#c2410c; --accent-soft:#fbe6da;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);
+    font-family:Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;font-size:14px}
+  body{display:grid;grid-template-columns:320px 1fr;height:100vh;overflow:hidden}
+
+  /* ---------- panel ---------- */
+  aside{background:var(--panel);border-right:1px solid var(--rule);overflow-y:auto;display:flex;flex-direction:column}
+  .brand{padding:22px 22px 16px;border-bottom:1px solid var(--rule)}
+  .brand h1{margin:0;font-size:22px;letter-spacing:.02em;font-weight:800}
+  .brand h1 span{color:var(--accent)}
+  .brand p{margin:6px 0 0;color:var(--mute);font-size:12.5px;line-height:1.5}
+  section{padding:16px 22px;border-bottom:1px solid var(--rule)}
+  .label{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:0 0 10px;display:flex;justify-content:space-between}
+  .label b{color:var(--ink);font-weight:600}
+
+  #drop{border:1.5px dashed #bdb7aa;border-radius:6px;padding:18px 12px;text-align:center;cursor:pointer;transition:.15s;background:#fff}
+  #drop:hover,#drop.over{border-color:var(--accent);background:var(--accent-soft)}
+  #drop strong{display:block;font-size:14px;margin-bottom:4px}
+  #drop small{color:var(--mute);font-size:11.5px;line-height:1.5;display:block}
+  #fileInput{display:none}
+
+  .info{margin-top:10px;font-family:var(--mono);font-size:11.5px;color:var(--mute);line-height:1.7}
+  .info b{color:var(--ink);font-weight:600}
+  .warn{margin-top:8px;padding:8px 10px;border-left:3px solid var(--accent);background:var(--accent-soft);font-size:12px;line-height:1.5;display:none}
+
+  .seg{display:grid;gap:6px}
+  .seg.c2{grid-template-columns:1fr 1fr}
+  .seg.c3{grid-template-columns:1fr 1fr 1fr}
+  .seg button{font:inherit;font-size:12.5px;padding:9px 6px;border:1px solid var(--rule);background:#fff;border-radius:4px;cursor:pointer;color:var(--ink);line-height:1.25}
+  .seg button small{display:block;font-family:var(--mono);font-size:10px;color:var(--mute);margin-top:2px}
+  .seg button:hover{border-color:#a9a397}
+  .seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .seg button.on small{color:#cfcac0}
+
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:12.5px}
+  .row label{color:var(--ink)}
+  .row output{font-family:var(--mono);font-size:11.5px;color:var(--mute);min-width:38px;text-align:right}
+  input[type=range]{flex:1;accent-color:var(--ink)}
+  input[type=color]{width:34px;height:24px;border:1px solid var(--rule);border-radius:3px;padding:0;background:none;cursor:pointer}
+  input[type=text],select{font:inherit;font-size:12.5px;padding:6px 8px;border:1px solid var(--rule);border-radius:4px;background:#fff;width:150px}
+  input[type=checkbox]{accent-color:var(--ink);width:15px;height:15px}
+  .colors{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .colors label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--mute)}
+  .primary{width:100%;margin-top:12px;font:inherit;font-weight:700;padding:11px;border:0;border-radius:4px;background:var(--accent);color:#fff;cursor:pointer;letter-spacing:.02em}
+  .primary:hover{filter:brightness(1.07)}
+  .ghost{font:inherit;font-size:12px;border:1px solid var(--rule);background:#fff;border-radius:4px;padding:6px 10px;cursor:pointer}
+
+  details{font-size:12.5px;line-height:1.6;color:#45423c}
+  details summary{cursor:pointer;font-weight:600;color:var(--ink)}
+  details ul{padding-left:18px;margin:8px 0}
+  details li{margin-bottom:4px}
+  code{font-family:var(--mono);font-size:11.5px;background:#eeebe3;padding:1px 4px;border-radius:3px}
+  .hint{font-size:11.5px;color:var(--mute);line-height:1.5;margin:8px 0 0}
+  .row .hint{margin:0}
+  footer{margin-top:auto;padding:14px 22px;font-size:11px;color:var(--mute);line-height:1.6;border-top:1px solid var(--rule)}
+
+  /* ---------- stage ---------- */
+  main{position:relative;overflow:hidden}
+  #viewport{position:absolute;inset:0}
+  #viewport canvas{display:block;outline:none}
+  .hud{position:absolute;left:18px;top:16px;font-family:var(--mono);font-size:11px;color:var(--mute);pointer-events:none;line-height:1.6}
+  .tools{position:absolute;right:16px;top:14px;display:flex;gap:6px}
+  .tools button{font:inherit;font-size:12px;width:34px;height:34px;border:1px solid var(--rule);background:rgba(255,255,255,.9);border-radius:4px;cursor:pointer}
+  .tools button:hover{border-color:#999}
+
+  #titleblock{position:absolute;right:16px;bottom:16px;background:rgba(255,255,255,.92);border:1px solid var(--ink);font-family:var(--mono);font-size:10.5px;min-width:250px;pointer-events:none}
+  #titleblock div{display:flex;border-top:1px solid var(--ink)}
+  #titleblock div:first-child{border-top:0}
+  #titleblock span{padding:5px 8px}
+  #titleblock span:first-child{width:62px;border-right:1px solid var(--ink);color:var(--mute);letter-spacing:.08em}
+  #titleblock .big{font-size:13px;font-weight:700;font-family:Pretendard,sans-serif}
+
+  #partBox{position:absolute;left:16px;bottom:16px;width:290px;background:rgba(255,255,255,.96);border:1px solid var(--ink);padding:10px 12px;font-size:12px;display:none}
+  .pbHead{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px}
+  .pbHead b{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pbHead button{border:0;background:none;font-size:18px;cursor:pointer;line-height:1}
+  #shaftBox{position:absolute;left:16px;bottom:16px;width:290px;background:rgba(255,255,255,.96);border:1px solid var(--ink);padding:10px 12px;font-size:12px;display:none;z-index:5}
+  #shaftBox output{min-width:44px;text-align:right;font-family:var(--mono)}
+  .pbRow{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;color:var(--mute)}
+  #partBox button{font:inherit;font-size:12px}
+  .pbRow button,#pbDirs button{border:1px solid var(--rule);background:#fff;border-radius:4px;padding:5px 8px;cursor:pointer;color:var(--ink)}
+  #selRect{position:absolute;display:none;border:1.5px solid #c2410c;background:rgba(194,65,12,.08);pointer-events:none}
+  #selRect.cross{border-style:dashed;background:rgba(40,120,60,.08);border-color:#2f7a45}
+  .pbHint{font-size:11px;color:var(--mute)}
+  #pbMats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:4px}
+  #pbMats button{display:flex;align-items:center;gap:4px;border:1px solid var(--rule);background:#fff;border-radius:4px;padding:4px 5px;cursor:pointer;font-size:11px}
+  #pbMats button i{width:12px;height:12px;border:1px solid #999;border-radius:2px;flex:none}
+  #pbMats button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+  #pbDirs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:4px}
+  #pbShaft.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  #pbLift.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  #pbDirs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  #dropOverlay{position:absolute;inset:12px;border:2px dashed var(--accent);border-radius:10px;background:rgba(251,230,218,.75);display:none;align-items:center;justify-content:center;font-size:18px;font-weight:700;color:var(--accent);pointer-events:none}
+  #loading{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(244,242,237,.7);font-family:var(--mono);font-size:12px;letter-spacing:.1em}
+  #loading::before{content:"";width:18px;height:18px;border:2px solid var(--ink);border-top-color:transparent;border-radius:50%;margin-right:10px;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 14px;border-radius:4px;font-size:12.5px;opacity:0;transition:.25s;pointer-events:none;max-width:70%;text-align:center}
+  #toast.show{opacity:1}
+
+  @media (max-width:800px){
+    body{grid-template-columns:1fr;grid-template-rows:55vh 1fr;overflow:auto;height:auto}
+    main{order:-1;height:55vh}
+    aside{border-right:0}
+    #titleblock{display:none}
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<aside>
+  <div class="brand">
+    <h1>AXO<span>.</span></h1>
+    <p>3D 모델 → 아이소·엑소노메트릭</p>
+  </div>
+
+  <section>
+    <p class="label">01 · 모델 불러오기</p>
+    <div id="drop" tabindex="0">
+      <strong>파일을 끌어 놓거나 클릭</strong>
+      <small>.3dm · .dae · .obj · .stl · .glb · .fbx</small>
+    </div>
+    <input id="fileInput" type="file" accept=".3dm,.dae,.obj,.stl,.glb,.gltf,.fbx,.skp">
+    <div class="row">
+      <label for="upAxis">위쪽 축</label>
+      <select id="upAxis">
+        <option value="auto">자동 (형식별)</option>
+        <option value="Z">Z-up (Rhino, SketchUp STL)</option>
+        <option value="Y">Y-up (glTF, OBJ)</option>
+      </select>
+    </div>
+    <div class="row"><label for="hideJunk">선·잡동사니 숨기기</label><input id="hideJunk" type="checkbox" checked></div>
+    <div class="row"><span></span><button class="ghost" id="sampleBtn">예제 모델 보기</button></div>
+    <div class="info" id="info"></div>
+    <div class="warn" id="warn"></div>
+  </section>
+
+  <section>
+    <p class="label">02 · 투상 방식</p>
+    <div class="seg c2" id="viewSeg">
+      <button data-view="iso">아이소메트릭<small>ISO 30° / 30°</small></button>
+      <button data-view="axo45">엑소노메트릭<small>AXO 45° / 45°</small></button>
+      <button data-view="axo30">엑소노메트릭<small>AXO 30° / 60°</small></button>
+      <button data-view="free">자유 시점<small>PERSPECTIVE</small></button>
+    </div>
+    <div class="row">
+      <label>방향 회전</label>
+      <span><button class="ghost" id="turnL">⟲</button> <button class="ghost" id="turnR">⟳</button></span>
+    </div>
+    <div class="row" id="hRow">
+      <label for="hRatio">높이 비율</label>
+      <input id="hRatio" type="range" min="0.5" max="1" step="0.05" value="1">
+      <output id="hOut">1.00</output>
+    </div>
+  </section>
+
+  <section>
+    <p class="label">03 · 분해</p>
+    <div class="row">
+      <label for="exV">층 분해</label>
+      <input id="exV" type="range" min="0" max="1" step="0.01" value="0"><output id="exVOut">0</output>
+    </div>
+    <div class="row">
+      <label for="exH">외피 분리</label>
+      <input id="exH" type="range" min="0" max="1" step="0.01" value="0"><output id="exHOut">0</output>
+    </div>
+    <div class="row">
+      <label for="sectors">외피 분할</label>
+      <select id="sectors"><option value="4" selected>4방향</option><option value="8">8방향</option></select>
+    </div>
+    <div class="row">
+      <label for="envCut">외피 나누기</label>
+      <select id="envCut"><option value="dir" selected>방향별</option><option value="floor">방향 + 층별</option></select>
+    </div>
+    <div class="row"><label for="cleanEnv">외피 재구성</label><input id="cleanEnv" type="checkbox"></div>
+    <div class="row"><label for="guides">보조선</label><input id="guides" type="checkbox" checked></div>
+    <p class="hint" id="exInfo"></p>
+    <div class="row"><button class="ghost" id="diagBtn" title="부재별 분류 결과 복사">분류 정보 복사</button><button class="ghost" id="splitBtn">덩어리별로 나누기</button></div>
+    <div class="row"><span></span><button class="ghost" id="unhideBtn" style="display:none">지운 부재 되살리기</button></div>
+    <textarea id="diagOut" readonly style="display:none;width:100%;height:120px;margin-top:8px;font:11px var(--mono)"></textarea>
+  </section>
+
+  <section>
+    <p class="label">04 · 표현</p>
+    <div class="seg c3" id="styleSeg">
+      <button data-style="line">선 드로잉</button>
+      <button data-style="shade">음영</button>
+      <button data-style="orig">원래 재질</button>
+    </div>
+    <div class="row"><label for="autoGlass">유리 파란색</label><input id="autoGlass" type="checkbox" checked></div>
+    <div class="row"><label for="shaftOn">계단 색 기둥</label><input id="shaftOn" type="checkbox" checked></div>
+    <div class="row">
+      <label for="shaftColor">색·투명도</label>
+      <span style="display:flex;gap:8px;align-items:center;flex:1;justify-content:flex-end"><input id="shaftColor" type="color" value="#c9a99a"><input id="shaftOp" type="range" min="0.05" max="0.9" step="0.05" value="0.35" style="max-width:110px"><output id="shaftOpOut">35%</output></span>
+    </div>
+    <div class="row"><label>기둥 길이</label><button class="ghost" id="shaftLenBtn" title="기둥을 직접 클릭해도 됩니다">길이 조절</button></div>
+    <div class="row"><label for="edges">모서리 선 표시</label><input id="edges" type="checkbox" checked></div>
+    <div class="row">
+      <label for="lw">선 굵기</label>
+      <input id="lw" type="range" min="0.5" max="4" step="0.25" value="1.5"><output id="lwOut">1.5</output>
+    </div>
+    <div class="row">
+      <label for="ang">모서리 각도</label>
+      <input id="ang" type="range" min="1" max="60" step="1" value="20"><output id="angOut">20°</output>
+    </div>
+    <div class="colors">
+      <label>선<input id="cLine" type="color" value="#1b1b1a"></label>
+      <label>면<input id="cFill" type="color" value="#ffffff"></label>
+      <label>배경<input id="cBg" type="color" value="#f4f2ed"></label>
+    </div>
+  </section>
+
+  <section>
+    <p class="label">05 · 내보내기</p>
+    <div class="row"><label for="pName">프로젝트 이름</label><input id="pName" type="text" value="예제 모델"></div>
+    <div class="row">
+      <label for="scale">해상도</label>
+      <select id="scale"><option value="1">1배</option><option value="2" selected>2배</option><option value="4">4배 (인쇄용)</option></select>
+    </div>
+    <div class="row"><label for="transp">배경 투명</label><input id="transp" type="checkbox"></div>
+    <div class="row"><label for="tb">표제란 넣기</label><input id="tb" type="checkbox" checked></div>
+    <button class="primary" id="exportBtn">PNG로 저장</button>
+    <div class="row" style="margin-top:16px">
+      <label for="fmt3d">3D 모델 형식</label>
+      <select id="fmt3d"><option value="3dm" selected>Rhino (.3dm)</option><option value="obj">OBJ (SketchUp 등)</option></select>
+    </div>
+    <button class="primary" id="export3dBtn" style="background:var(--ink)">3D 모델로 저장</button>
+  </section>
+
+  
+  <footer>만든이: ○○○ · 사용한 AI: Claude · three.js, rhino3dm</footer>
+</aside>
+
+<main id="stage">
+  <div id="viewport"></div>
+  <div class="hud" id="hud"></div>
+  <div class="tools">
+    <button id="fitBtn" title="화면에 맞추기">⤢</button>
+  </div>
+  <div id="titleblock">
+    <div><span>PROJECT</span><span class="big" id="tbName">예제 모델</span></div>
+    <div><span>VIEW</span><span id="tbView">—</span></div>
+    <div><span>DATE</span><span id="tbDate">—</span></div>
+  </div>
+  <div id="selRect"></div>
+  <div id="partBox">
+    <div class="pbHead"><b id="pbName"></b><button id="pbClose" title="닫기">×</button></div>
+    <div class="pbRow"><span>층</span><button id="pbDown">▼ 아래층</button><span id="pbLevel"></span><button id="pbUp">윗층 ▲</button></div>
+    <div class="pbRow"><span>떨어지는 방향</span></div>
+    <div id="pbDirs"><button data-k="-1">고정</button><button data-k="0">+U</button><button data-k="1">+V</button><button data-k="2">−U</button><button data-k="3">−V</button></div>
+    <div class="pbRow"><button id="pbGroup" title="고른 부재 모두를 처음 고른 것과 같은 층·방향으로">한 덩어리로 묶기</button><button id="pbWhole" title="층 높이에서 잘린 원래 객체를 다시 한 덩어리로">층마다 자르지 않기</button></div>
+    <div class="pbRow"><span>재질</span></div>
+    <div id="pbMats"></div>
+    <div class="pbRow"><span>외피 여부</span><button id="pbEnv" title="자동 판단이 틀렸을 때 고른 부재를 외피에 넣거나 뺌">외피로 지정</button></div>
+    <div class="pbRow"><button id="pbShaft" title="고른 부재를 수직 동선(계단·엘리베이터)으로 지정하거나 해제">수직 동선: 꺼짐</button><button id="pbDelete" title="Delete 키로도 지울 수 있어요">지우기</button></div>
+    <div class="pbRow"><button id="pbReset">자동으로 되돌리기</button><span class="pbHint">Shift: 더하기 · Del: 지우기 · Ctrl+Z</span></div>
+  </div>
+  <div id="shaftBox">
+    <div class="pbHead"><b>계단 색 기둥</b><button id="sbClose" title="닫기">×</button></div>
+    <div class="pbRow"><span>위 끝</span><input id="sbTop" type="range" min="-0.5" max="1" step="0.01" value="0" style="flex:1"><output id="sbTopOut">0%</output></div>
+    <div class="pbRow"><span>아래 끝</span><input id="sbBot" type="range" min="-0.5" max="1" step="0.01" value="0" style="flex:1"><output id="sbBotOut">0%</output></div>
+    <div class="pbRow"><button id="sbReset">원래 길이로</button><button id="sbNext">다음 기둥 ▶</button></div>
+    <div class="pbRow"><span class="pbHint">기둥 위쪽·아래쪽을 잡고 끌어도 됩니다</span></div>
+    <div class="pbRow"><span class="pbHint" id="sbInfo">+ 늘이기 · − 줄이기</span></div>
+  </div>
+  <div id="dropOverlay">여기에 놓으세요</div>
+  <div id="loading">LOADING</div>
+  <div id="toast"></div>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Rhino3dmLoader } from 'three/addons/loaders/3DMLoader.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const RHINO3DM_CDN = 'https://cdn.jsdelivr.net/npm/rhino3dm@8.32.1/';
+const RHINO3DM_LOCAL = './rhino3dm/'; // 같은 폴더에 rhino3dm.js·wasm이 있으면 우선 사용
+const DEG = Math.PI / 180;
+const $ = (id) => document.getElementById(id);
+
+/* ============ 상태 ============ */
+const S = {
+  view: 'axo45', turn: 0, hRatio: 1,
+  style: 'line', edges: true, lineWidth: 1.5, edgeAngle: 20,
+  upAxis: 'auto', fileUp: 'Y',
+  exV: 0, exH: 0, guides: true, sectors: 4, forceSplit: false, cleanEnv: false, envFloor: false, hideJunk: true, junkCount: 0, autoGlass: true, shaft: true,
+  name: '예제 모델', size: new THREE.Vector3(1, 1, 1), radius: 1, halfH: 1,
+};
+const VIEW_NAMES = {
+  iso: 'ISOMETRIC 30°/30°',
+  axo45: 'AXONOMETRIC 45°/45°',
+  axo30: 'AXONOMETRIC 30°/60°',
+  free: 'PERSPECTIVE',
+};
+
+/* ============ 렌더러 · 장면 ============ */
+const viewport = $('viewport');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+viewport.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color($('cBg').value);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8f897c, 1.7));
+const sun = new THREE.DirectionalLight(0xffffff, 2.0);
+sun.position.set(-3, 6, 2);
+scene.add(sun);
+
+// 계층: shear(엑소노 전단) → turn(평면 회전) → upFix(Z-up 보정, 중심 맞춤) → model
+const shear = new THREE.Group(); shear.matrixAutoUpdate = false; scene.add(shear);
+const turn = new THREE.Group(); shear.add(turn);
+const upFix = new THREE.Group(); turn.add(upFix);
+const guides = new THREE.Group(); turn.add(guides);
+const shafts = new THREE.Group(); turn.add(shafts);   // 수직 동선 색 기둥
+const shaftMat = new THREE.MeshBasicMaterial({ color: 0xc9a99a, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide });
+const shaftSelMat = new THREE.MeshBasicMaterial({ color: 0xf2a57a, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+const shaftAdj = new Map();   // 기둥 자리 → { top, bot } 길이 조절
+let selShaft = null;
+let model = null;
+let edgeObjs = [];
+let parts = [];   // 분해 단위(메시)와 원래 위치 정보
+
+const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+const persp = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
+let camera = ortho;
+const controls = new OrbitControls(ortho, renderer.domElement);
+controls.screenSpacePanning = true;
+
+/* ============ 재질 ============ */
+const fillMat = new THREE.MeshBasicMaterial({ color: $('cFill').value, side: THREE.DoubleSide,
+  polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
+const shadeMat = new THREE.MeshLambertMaterial({ color: 0xe4e0d6, side: THREE.DoubleSide,
+  polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
+const curveMat = new THREE.LineBasicMaterial({ color: $('cLine').value });
+const guideMat = new THREE.LineDashedMaterial({ color: $('cLine').value, dashSize: 1, gapSize: 0.6, transparent: true, opacity: 0.55 });
+const edgeMat = new LineMaterial({ color: $('cLine').value, linewidth: S.lineWidth, worldUnits: false });
+
+/* ============ 유틸 ============ */
+function toast(msg, ms = 2600) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms);
+}
+function loading(on) { $('loading').style.display = on ? 'flex' : 'none'; }
+function fmt(n) { return Math.abs(n) >= 100 ? n.toFixed(0) : Math.abs(n) >= 10 ? n.toFixed(1) : n.toFixed(2); }
+
+function disposeTree(obj) {
+  obj.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    const mats = o.userData.orig ? [].concat(o.userData.orig) : [];
+    mats.forEach((m) => m && m.dispose && m.dispose());
+  });
+}
+
+/* ============ 모델 준비 ============ */
+function prepare(obj) {
+  const hide = [];
+  obj.traverse((o) => {
+    if (o.isLight || o.isCamera || o.isPoints || o.isSprite) { hide.push(o); return; }
+    if (o.isMesh) {
+      const src = Array.isArray(o.material) ? o.material : [o.material];
+      const clones = src.map((m) => {
+        const c = (m && m.clone) ? m.clone() : new THREE.MeshStandardMaterial({ color: 0xcccccc });
+        c.side = THREE.DoubleSide;
+        c.polygonOffset = true; c.polygonOffsetFactor = 1; c.polygonOffsetUnits = 4;
+        return c;
+      });
+      o.userData.orig = Array.isArray(o.material) ? clones : clones[0];
+    } else if (o.isLine) {
+      o.userData.isCurve = true;
+    }
+  });
+  hide.forEach((o) => { o.visible = false; });
+}
+
+// 선(커브)과 정체 모를 조각 정리: 길고 가는 선 같은 메시, 아주 작은 부스러기, 멀리 떨어진 외톨이를 숨김
+function markJunk(obj) {
+  S.junkCount = 0;
+  obj.updateMatrixWorld(true);
+  const items = [];
+  obj.traverse((o) => {
+    if (o.userData.isCurve) {
+      o.visible = !S.hideJunk;
+      if (S.hideJunk) { o.userData.junk = true; S.junkCount++; }
+      return;
+    }
+    if (o.isMesh && o.geometry && o.geometry.attributes.position) items.push({ o, box: new THREE.Box3().setFromObject(o, false) });
+  });
+  if (!S.hideJunk || !items.length) return;
+  // 기준 크기: 메시들 크기의 '보통' 범위 (아주 긴 선 하나가 기준을 키우지 않게 중앙값 쪽으로)
+  const all = new THREE.Box3(); items.forEach((it) => all.union(it.box));
+  const cs = items.map((it) => it.box.getCenter(new THREE.Vector3()));
+  const med = (arr) => { const a = arr.slice().sort((x, y) => x - y); return a[a.length >> 1]; };
+  const mc = new THREE.Vector3(med(cs.map((c) => c.x)), med(cs.map((c) => c.y)), med(cs.map((c) => c.z)));
+  const dists = cs.map((c) => c.distanceTo(mc)).sort((a, b) => a - b);
+  const R90 = dists[Math.floor(dists.length * 0.9)] || all.getSize(new THREE.Vector3()).length() / 2;
+  const scale = Math.max(R90, 1e-6);
+  items.forEach((it, i) => {
+    const d = it.box.getSize(new THREE.Vector3()).toArray().sort((a, b) => a - b);
+    // 두께·폭이 거의 0인 긴 선, 또는 두께 0에 폭이 아주 좁고 매우 긴 띠 (난간·멀리언처럼 굵기가 있는 건 남김)
+    const lineLike = (d[1] < 0.001 * scale && d[2] > 0.05 * scale) || (d[0] < 0.001 * scale && d[1] < 0.01 * scale && d[2] > 0.3 * scale)
+      || (d[2] > 0.3 * scale && d[2] / Math.max(d[1], 1e-9) > 300);        // 굵기에 비해 300배 넘게 긴 막대
+    const crumb = d[2] < 0.002 * scale;                                     // 아주 작은 부스러기
+    const far = cs[i].distanceTo(mc) > 3 * scale && d[2] < 0.5 * scale;     // 건물에서 멀리 떨어진 작은 외톨이
+    if (lineLike || crumb || far) { it.o.userData.junk = true; it.o.visible = false; S.junkCount++; }
+  });
+}
+
+function countMeshes(obj) {
+  let n = 0, tris = 0;
+  obj.traverse((o) => {
+    if (o.isMesh && o.geometry) {
+      n++;
+      const g = o.geometry;
+      tris += g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0);
+    }
+  });
+  return { n, tris: Math.round(tris) };
+}
+
+let pristine = null;        // 불러온 원본 (분할 전)
+let pristineGeos = new Set();
+
+function setModel(obj, fileUp, name) {
+  if (model) { upFix.remove(model); disposeTree(model); model = null; }
+  pristine = obj;
+  pristineGeos = new Set();
+  obj.traverse((o) => { if (o.geometry) pristineGeos.add(o.geometry); });
+  S.fileUp = fileUp;
+  S.name = name;
+  S.forceSplit = false;
+  overrides.clear(); noSplit.clear(); hidden.clear(); envForce.clear(); shaftAdj.clear(); selShaft = null;
+  hist.past = []; hist.future = [];
+  $('pName').value = name;
+  build();
+}
+
+// 원본을 복제해 준비 → 덩어리 나누기 → 외피 분할 → 모서리선 → 분해 정보
+function build() {
+  if (model) {
+    upFix.remove(model);
+    model.traverse((o) => { if (o.geometry && !pristineGeos.has(o.geometry)) o.geometry.dispose(); });
+  }
+  if (sel.length) { clearSel(); $('partBox').style.display = 'none'; }
+  edgeObjs = [];
+  parts = [];
+  guides.clear();
+  model = pristine.clone(true);
+  { let i = 0; model.traverse((o) => { if (o.isMesh) o.userData.src = 's' + (i++); }); } // 원래 객체 번호 (외피 지정 기억용)
+  prepare(model);
+  markJunk(model);
+  upFix.add(model);
+  recenter();
+  if (S.forceSplit || countMeshes(model).n === 1) splitConnected(false); // 한 덩어리 모델은 자동으로 나눔
+  splitEnvelope();
+  buildEdges();
+  computeParts();
+  applyExplode();
+  applyStyle();
+  updateInfo();
+  applyView();
+}
+
+function recenter() {
+  if (!model) return;
+  resetExplode();
+  const up = S.upAxis === 'auto' ? S.fileUp : S.upAxis;
+  upFix.rotation.set(up === 'Z' ? -Math.PI / 2 : 0, 0, 0);
+  upFix.position.set(0, 0, 0);
+  shear.matrix.identity();
+  turn.rotation.set(0, 0, 0);
+  scene.updateMatrixWorld(true);
+
+  const box = new THREE.Box3();
+  model.traverse((o) => {
+    if (o.userData.junk) return;
+    if ((o.isMesh && !o.userData.isEdge) || o.userData.isCurve) box.expandByObject(o, false);
+  });
+  if (box.isEmpty()) box.set(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 1, 1));
+  const c = box.getCenter(new THREE.Vector3());
+  upFix.position.set(-c.x, -box.min.y, -c.z); // 평면 중심을 원점에, 바닥을 y=0에
+  S.size = box.getSize(new THREE.Vector3());
+  S.radius = Math.max(S.size.length() / 2, 1e-6);
+}
+
+/* ============ 분해 ============ */
+function resetExplode() {
+  parts.forEach((p) => p.mesh.position.copy(p.base));
+  guides.clear();
+}
+
+// 이름(레이어·그룹·재질)으로 역할 판단. 이름이 없으면 형태로 판단
+const NAME_RULES = {
+  plate: /slab|beam|girder|joist|deck|floor|finish|roof|ceiling|screed|슬래브|철골보|큰보|작은보|거더|데크|바닥|마감|지붕|천장|플레이트/i,
+  plateToken: /^(보|b\d*|g\d*)$/i,
+  envelope: /facade|façade|skin|envelope|curtain|cladding|panel|exterior|louver|mullion|외피|파사드|커튼월|외장|외벽|패널|루버|멀리언/i,
+  fixed: /column|core|stair|structure|기둥|코어|계단|구조|설비/i,
+};
+function namesOf(m) {
+  const out = [];
+  for (let o = m; o && o !== model.parent; o = o.parent) if (o.name) out.push(o.name);
+  [].concat(m.userData.orig || []).forEach((mt) => mt && mt.name && out.push(mt.name));
+  const li = m.userData.attributes && m.userData.attributes.layerIndex;
+  const layers = model.userData.layers;
+  if (layers && li !== undefined && layers[li]) out.push(layers[li].fullPath || layers[li].name || '');
+  return out.join(' / ');
+}
+function roleByName(str) {
+  if (!str) return null;
+  if (NAME_RULES.envelope.test(str)) return 'envelope';
+  if (NAME_RULES.plate.test(str) || str.split(/[\s_\-.:\/\\|()]+/).some((t) => NAME_RULES.plateToken.test(t))) return 'plate';
+  if (NAME_RULES.fixed.test(str)) return 'fixed';
+  return null;
+}
+
+// 외피 분할
+// 1) 매스의 주 방향을 읽고  2) 외피를 찾아  3) 위에서 본 매스를 대각선으로 4등분(또는 8등분)
+//    정리 모드: 외피를 평면 윤곽으로 다시 만들어 구멍을 메우고, 평평한 곳은 직선, 곡선은 곡선으로 다듬음
+function splitEnvelope() {
+  if (!model) return;
+  shear.matrix.identity(); turn.rotation.set(0, 0, 0);
+  scene.updateMatrixWorld(true);
+  const meshes = [];
+  model.traverse((o) => { if (o.isMesh && !o.userData.isEdge && !o.userData.junk && o.geometry && o.geometry.attributes.position) meshes.push(o); });
+  const W = Math.max(S.size.x, 1e-6), D = Math.max(S.size.z, 1e-6), H = Math.max(S.size.y, 1e-6);
+  const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), nrm = new THREE.Vector3(), cen = new THREE.Vector3();
+  const eachTri = (m, fn) => {
+    const g = m.geometry, pos = g.attributes.position, idx = g.index ? g.index.array : null;
+    const n = idx ? idx.length : pos.count, mw = m.matrixWorld;
+    for (let i = 0; i < n; i += 3) {
+      const i0 = idx ? idx[i] : i, i1 = idx ? idx[i + 1] : i + 1, i2 = idx ? idx[i + 2] : i + 2;
+      va.fromBufferAttribute(pos, i0).applyMatrix4(mw); vb.fromBufferAttribute(pos, i1).applyMatrix4(mw); vc.fromBufferAttribute(pos, i2).applyMatrix4(mw);
+      nrm.crossVectors(e1.subVectors(vb, va), e2.subVectors(vc, va));
+      const area = nrm.length() / 2; if (area <= 0) continue;
+      nrm.normalize();
+      fn(area, i0, i1, i2);
+    }
+  };
+  // 계단 모양 판별: 수평면 높이가 촘촘한 간격(디딤판 높이 정도)으로 여러 단 반복되면 계단(또는 계단 옆판)
+  let floorH = 0; // 층고 추정 (넓은 수평판들의 높이 간격 중앙값) — 아래 info를 만든 뒤 채움
+  const stairLike = (ys) => {
+    const q = 0.004 * (floorH || H);
+    const u = [...new Set(ys.map((y) => Math.round(y / q)))].sort((a, b) => a - b);
+    if (u.length < 6) return false;
+    const gaps = []; for (let i = 1; i < u.length; i++) gaps.push((u[i] - u[i - 1]) * q);
+    gaps.sort((a, b) => a - b);
+    return gaps[gaps.length >> 1] < 0.15 * (floorH || H / 3); // 디딤판 높이 정도로 촘촘하게 반복
+  };
+  const info = meshes.map((m) => {
+    const box = new THREE.Box3().expandByObject(m, false);
+    const sz = box.getSize(new THREE.Vector3());
+    const L = Math.max(sz.x, sz.z), t = Math.min(sz.x, sz.z), h = sz.y;
+    const horizontal = h <= Math.max(0.5 * t, 0.03 * H) || (h < 0.12 * H && h < 0.3 * L); // 판(슬래브)·보. 통짜 덩어리는 아님
+    return { m, box, sz, L, horizontal, role: roleByName(namesOf(m)) };
+  });
+  {
+    const ys = info.filter((it) => it.horizontal && it.sz.x * it.sz.z >= 0.15 * W * D).map((it) => it.box.min.y).sort((a, b) => a - b);
+    const g = []; for (let i = 1; i < ys.length; i++) if (ys[i] - ys[i - 1] > 0.05 * H) g.push(ys[i] - ys[i - 1]);
+    g.sort((a, b) => a - b);
+    floorH = g.length ? g[g.length >> 1] : H / 3;
+  }
+  // 수직 동선(계단·엘리베이터) 찾기 — 계단 자리만 정확히:
+  //  · 평면이 작은 것(건물 바닥의 6% 이하, 한 변이 건물의 30% 이하)만
+  //  · 이름(객체·재질·레이어 자체 이름)에 계단·엘리베이터, 또는 디딤판 같은 수평면이 고른 간격으로 8단 이상
+  const STAIR_RE = /stair|계단|엘리베이터|승강기|elevator|\bev\b/i;
+  const ownNames = (m) => {
+    const out = [m.name || ''];
+    [].concat(m.userData.orig || []).forEach((mt) => mt && mt.name && out.push(mt.name));
+    const li = m.userData.attributes && m.userData.attributes.layerIndex, L = model.userData.layers;
+    if (L && li !== undefined && L[li]) out.push(L[li].name || '');
+    return out.join(' ');
+  };
+  const steady = (ys) => {
+    const q = 0.004 * (floorH || H);
+    const u = [...new Set(ys.map((y) => Math.round(y / q)))].sort((a, b) => a - b);
+    if (u.length < 8) return false;
+    const gaps = []; for (let i = 1; i < u.length; i++) gaps.push((u[i] - u[i - 1]) * q);
+    const sg = gaps.slice().sort((a, b) => a - b), med = sg[sg.length >> 1];
+    if (!(med < 0.15 * (floorH || H / 3))) return false;
+    return gaps.filter((g) => Math.abs(g - med) <= 0.35 * med).length >= 0.6 * gaps.length; // 단 높이가 고름
+  };
+  for (const it of info) {
+    if (it.sz.y < 0.04 * H) continue;
+    if (it.sz.x * it.sz.z > 0.06 * W * D || it.sz.x > 0.3 * W || it.sz.z > 0.3 * D) continue;
+    let st = STAIR_RE.test(ownNames(it.m));
+    if (!st) {
+      const ys = [];
+      eachTri(it.m, () => { if (Math.abs(nrm.y) > 0.6) ys.push((va.y + vb.y + vc.y) / 3); });
+      st = steady(ys);
+    }
+    if (st) it.m.userData.stair = true;
+  }
+
+  // 1) 매스 방향: 수직면 법선 각도를 90° 주기로 평균 (면적 가중)
+  let C = 0, Sn = 0;
+  for (const it of info) {
+    if (it.horizontal && it.role !== 'envelope') continue;
+    eachTri(it.m, (area) => {
+      if (Math.abs(nrm.y) > 0.3) return;
+      const ph = Math.atan2(nrm.z, nrm.x);
+      C += area * Math.cos(4 * ph); Sn += area * Math.sin(4 * ph);
+    });
+  }
+  const th0 = (C === 0 && Sn === 0) ? 0 : Math.atan2(Sn, C) / 4;
+  S.massAngle = ((th0 / DEG) % 90 + 90) % 90;
+  const U = new THREE.Vector3(Math.cos(th0), 0, Math.sin(th0)), V = new THREE.Vector3(-Math.sin(th0), 0, Math.cos(th0));
+  const AX = [U, V, U.clone().negate(), V.clone().negate()];
+  S.axes = AX.map((a) => a.clone());
+
+  // 2) 매스 바깥 경계 (수직 요소의 점들)
+  const hi = [-Infinity, -Infinity, -Infinity, -Infinity], lo = [Infinity, Infinity, Infinity, Infinity];
+  for (const it of info) {
+    if (it.horizontal && it.role !== 'envelope') continue;
+    const pos = it.m.geometry.attributes.position, mw = it.m.matrixWorld;
+    const stride = Math.max(1, Math.floor(pos.count / 20000));
+    for (let i = 0; i < pos.count; i += stride) {
+      va.fromBufferAttribute(pos, i).applyMatrix4(mw);
+      for (let k = 0; k < 4; k++) { const d = va.dot(AX[k]); if (d > hi[k]) hi[k] = d; if (d < lo[k]) lo[k] = d; }
+    }
+  }
+  if (!isFinite(hi[0])) return;
+  const ext = AX.map((_, k) => Math.max(hi[k] - lo[k], 1e-6));
+  const minExt = Math.min(...ext);
+
+  // 3) 외피 찾기: 수직면의 절반 이상이 매스 바깥 경계(10% 이내)에 붙어 있는 요소만 외피.
+  //    이름이 외피라도 매스 안쪽으로 들어가 있으면 외피로 떼어 내지 않고 슬래브(층)를 따라감
+  const env = [];
+  for (const it of info) {
+    // 사용자가 직접 정한 것이 먼저: 외피로 지정 / 외피 아님
+    const fz = envForce.get(it.m.userData.src);
+    if (fz === false) continue;
+    if (fz === true) { env.push(it.m); continue; }
+    const named = it.role === 'envelope';
+    if (it.role === 'plate' || it.role === 'fixed') continue;
+    if (!named && (it.horizontal || it.L < 0.15 * minExt)) continue;
+    let vert = 0, near = 0, hor = 0;
+    const hys = [];
+    eachTri(it.m, (area) => {
+      if (Math.abs(nrm.y) > 0.6) { hor += area; hys.push((va.y + vb.y + vc.y) / 3); return; }
+      cen.copy(va).add(vb).add(vc).multiplyScalar(1 / 3);
+      let bd = Infinity;
+      for (let k = 0; k < 4; k++) bd = Math.min(bd, (hi[k] - cen.dot(AX[k])) / ext[k]);
+      vert += area; if (bd < 0.1) near += area;
+    });
+    // 계단처럼 수평면(디딤판)이 수직면보다 많은 것은 외피가 아님
+    if (vert > 0 && near >= 0.5 * vert && hor <= vert && !(it.role !== 'envelope' && stairLike(hys))) env.push(it.m);
+  }
+  S.envCount = env.length;
+
+  // ---- 층 경계(넓은 슬래브의 아랫면)와, 삼각형을 층별로 자르는 도구 ----
+  const cutsY = [];
+  info.filter((it) => it.horizontal && it.role !== 'envelope' && it.role !== 'fixed' && it.sz.x * it.sz.z >= 0.15 * W * D)
+    .map((it) => it.box.min.y).sort((a, b) => a - b)
+    .forEach((y) => { if (!cutsY.length || y - cutsY[cutsY.length - 1] > 0.05 * H) cutsY.push(y); });
+  const lerpP = (A, B, t) => A.map((v, i) => v + (B[i] - v) * t);
+  const clipY = (poly, y, above) => {
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const A = poly[i], B = poly[(i + 1) % poly.length];
+      const sa = above ? A[1] - y : y - A[1], sb = above ? B[1] - y : y - B[1];
+      if (sa >= 0) out.push(A);
+      if ((sa >= 0) !== (sb >= 0)) out.push(lerpP(A, B, sa / (sa - sb)));
+    }
+    return out;
+  };
+  const splitBands = (tris) => {
+    const bands = Array.from({ length: cutsY.length + 1 }, () => ({ P: [], N: [] }));
+    for (const tri of tris) {
+      const ty0 = Math.min(tri[0][1], tri[1][1], tri[2][1]), ty1 = Math.max(tri[0][1], tri[1][1], tri[2][1]);
+      for (let b = 0; b <= cutsY.length; b++) {
+        const lo = b ? cutsY[b - 1] : -Infinity, hi2 = b < cutsY.length ? cutsY[b] : Infinity;
+        if (ty1 <= lo || ty0 >= hi2) continue;
+        let poly = tri;
+        if (ty0 < lo) poly = clipY(poly, lo, true);
+        if (poly.length >= 3 && ty1 > hi2) poly = clipY(poly, hi2, false);
+        for (let i = 1; i + 1 < poly.length; i++) for (const q of [poly[0], poly[i], poly[i + 1]]) {
+          bands[b].P.push(q[0], q[1], q[2]); bands[b].N.push(q[3], q[4], q[5]);
+        }
+      }
+    }
+    return bands;
+  };
+  const worldTris = (m, filter) => {
+    const out = [], nor = m.geometry.attributes.normal;
+    const nmx = new THREE.Matrix3().getNormalMatrix(m.matrixWorld);
+    eachTri(m, (area, i0, i1, i2) => {
+      if (filter && !filter()) return;
+      out.push([va, vb, vc].map((v, q) => {
+        if (nor) e1.fromBufferAttribute(nor, [i0, i1, i2][q]).applyMatrix3(nmx).normalize(); else e1.copy(nrm);
+        return [v.x, v.y, v.z, e1.x, e1.y, e1.z];
+      }));
+    });
+    return out;
+  };
+  const makeHolder = () => { const h = new THREE.Group(); model.matrixWorld.clone().invert().decompose(h.position, h.quaternion, h.scale); return h; };
+  const addBandMeshes = (hold, bands, mat, name, srcKey, srcs) => bands.forEach(({ P, N }) => {
+    if (!P.length) return;
+    const ng = new THREE.BufferGeometry();
+    ng.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    ng.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    const nm = new THREE.Mesh(ng, mat); nm.name = name; nm.userData.orig = mat; nm.userData.srcKey = srcKey; nm.userData.srcs = srcs; hold.add(nm);
+  });
+  const keyOf = (box) => [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z].map((v) => v.toFixed(2)).join(',');
+  // 사용자가 '층마다 자르지 않기'를 고른 객체는 통째로 (한 덩어리로) 둠
+  const bandsOrWhole = (tris, key) => noSplit.has(key) ? splitBandsWhole(tris) : splitBands(tris);
+  const splitBandsWhole = (tris) => {
+    const P = [], N = [];
+    for (const t of tris) for (const q of t) { P.push(q[0], q[1], q[2]); N.push(q[3], q[4], q[5]); }
+    return [{ P, N }];
+  };
+
+  // ---- 매스 안의 작은 매스(가운데 큐브 등): 서로 맞붙은 수직 요소(벽·덩어리)를 묶어 보고,
+  //      바깥 외피에 닿지 않고 건물 안에 쏙 들어간 '작은 덩어리'면 한 그룹으로 지정
+  //      → 층 높이에서 자르지 않고, 수평으로 떼지 않고, 그룹 전체가 한 층과 함께 움직임 ----
+  S.innerBoxes = [];
+  {
+    const cand = info.filter((it) => {
+      if (env.includes(it.m) || it.horizontal || it.role === 'plate' || it.role === 'fixed') return false;
+      // 계단처럼 수평면(디딤판)이 수직면보다 많은 것은 덩어리 묶음에 넣지 않음 → 계단은 자기 층에 남음
+      let hor = 0, ver = 0;
+      eachTri(it.m, (area) => { if (Math.abs(nrm.y) > 0.6) hor += area; else ver += area; });
+      return ver >= hor;
+    });
+    const par = cand.map((_, i) => i);
+    const fd = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+    const tol = 0.01 * minExt;
+    const near3 = (A, B) => A.min.x <= B.max.x + tol && B.min.x <= A.max.x + tol && A.min.y <= B.max.y + tol && B.min.y <= A.max.y + tol && A.min.z <= B.max.z + tol && B.min.z <= A.max.z + tol;
+    for (let i = 0; i < cand.length; i++) for (let j = i + 1; j < cand.length; j++) if (near3(cand[i].box, cand[j].box)) par[fd(j)] = fd(i);
+    const groups = new Map();
+    cand.forEach((it, i) => { const r = fd(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(it); });
+    for (const list of groups.values()) {
+      const gb = new THREE.Box3(); list.forEach((it) => gb.union(it.box));
+      const gs = gb.getSize(new THREE.Vector3());
+      // 평면으로 두툼하고(얇은 벽 한 장이 아님), 건물보다 확실히 작고, 키가 있는 덩어리
+      if (Math.min(gs.x, gs.z) < 0.12 * minExt || gs.x > 0.6 * W || gs.z > 0.6 * D || gs.y < 0.1 * H) continue;
+      let gapMin = Infinity;
+      for (let k = 0; k < 4; k++) {
+        let mx = -Infinity;
+        for (let c = 0; c < 4; c++) { va.set(c & 1 ? gb.max.x : gb.min.x, 0, c & 2 ? gb.max.z : gb.min.z); mx = Math.max(mx, va.dot(AX[k])); }
+        gapMin = Math.min(gapMin, (hi[k] - mx) / ext[k]);
+      }
+      if (gapMin <= 0.05) continue;
+      const id = S.innerBoxes.length;
+      S.innerBoxes.push(gb.clone());
+      list.forEach((it) => { it.m.userData.innerMass = id + 1; });
+    }
+  }
+
+  // ---- 매스 안쪽에 있는 외피(바깥 경계에 붙지 않은 외피·얇은 수직 판)는 슬래브를 따라감:
+  //      여러 층에 걸쳐 있으면 슬래브 높이에서 잘라 층마다 따로 움직이게 ----
+  if (cutsY.length) {
+    const inHolder = makeHolder();
+    for (const it of info) {
+      if (env.includes(it.m) || it.horizontal || it.role === 'fixed' || it.role === 'plate' || it.m.userData.innerMass) continue;
+      const thin = Math.min(it.sz.x, it.sz.z);
+      if (!(it.role === 'envelope' || it.L >= 3 * thin)) continue;
+      if (!cutsY.some((y) => it.box.min.y < y - 0.02 * H && it.box.max.y > y + 0.02 * H)) continue;
+      const key = keyOf(it.box);
+      if (noSplit.has(key)) continue;
+      const mat = [].concat(it.m.userData.orig)[0];
+      addBandMeshes(inHolder, splitBands(worldTris(it.m)), mat, 'inner ' + (it.m.name || 'skin'), key, [it.m.userData.src]);
+      it.m.parent.remove(it.m);
+    }
+    if (inHolder.children.length) model.add(inHolder);
+  }
+  if (!env.length) return;
+
+  // 외피 전체의 평면 범위(매스 좌표) → 중심과 네 모서리. 대각선이 4등분 경계
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const m of env) {
+    const pos = m.geometry.attributes.position, mw = m.matrixWorld;
+    for (let i = 0; i < pos.count; i++) {
+      va.fromBufferAttribute(pos, i).applyMatrix4(mw);
+      const u = va.dot(U), v = va.dot(V);
+      if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v;
+      if (va.y < y0) y0 = va.y; if (va.y > y1) y1 = va.y;
+    }
+  }
+  const uc = (u0 + u1) / 2, vcn = (v0 + v1) / 2;
+  const cx = U.x * uc + V.x * vcn, cz = U.z * uc + V.z * vcn;
+  const hu = Math.max((u1 - u0) / 2, 1e-6), hv = Math.max((v1 - v0) / 2, 1e-6);
+  const toW = (u, v) => [U.x * u + V.x * v, U.z * u + V.z * v];
+  // 매스의 실제 모서리점 찾기: 사분면마다 대각선 방향으로 가장 멀리 나간 외피 꼭짓점
+  // (외곽 상자의 모서리가 아니라 실제 모서리를 4등분 경계로 써야, 곡면 앞면이 옆 조각에 붙지 않음)
+  const QS = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+  const best = QS.map(() => ({ sc: -Infinity, u: 0, v: 0 }));
+  // 핀·멀리언·창틀처럼 작은 돌출 요소는 모서리 찾기에서 뺌
+  const Lof = new Map(info.map((it) => [it.m, it.L]));
+  let bigEnv = env.filter((m) => (Lof.get(m) || 0) >= 0.15 * minExt);
+  if (!bigEnv.length) bigEnv = env;
+  for (const m of bigEnv) {
+    const pos = m.geometry.attributes.position, mw = m.matrixWorld;
+    for (let i = 0; i < pos.count; i++) {
+      va.fromBufferAttribute(pos, i).applyMatrix4(mw);
+      const u = va.dot(U), v = va.dot(V), A = (u - uc) / hu, B = (v - vcn) / hv;
+      QS.forEach(([su, sv], q) => { const sc = su * A + sv * B; if (sc > best[q].sc) best[q] = { sc, u, v }; });
+    }
+  }
+  const cornerUV = best.map((b, q) => isFinite(b.sc) ? [b.u, b.v] : [uc + QS[q][0] * hu, vcn + QS[q][1] * hv]);
+  const cornerUVang = cornerUV.map(([u, v]) => Math.atan2(v - vcn, u - uc));
+  const cornerAng = cornerUV.map(([u, v]) => { const [x, z] = toW(u, v); return Math.atan2(z - cz, x - cx); });
+  // 조각 정의: [시작각, 끝각, 바깥 방향]
+  const pieces = [];
+  if (S.sectors === 8) {
+    const dl = 10 * DEG;
+    for (let k = 0; k < 4; k++) {
+      const a0 = cornerAng[(k + 3) % 4], a1 = cornerAng[k];
+      pieces.push([a0 + dl, a1 - dl, AX[k]]);
+      const diag = AX[k].clone().add(AX[(k + 1) % 4]).normalize();
+      pieces.push([a1 - dl, a1 + dl, diag]);
+    }
+  } else {
+    for (let k = 0; k < 4; k++) pieces.push([cornerAng[(k + 3) % 4], cornerAng[k], AX[k]]);
+  }
+  const TAU = Math.PI * 2;
+  const rel = (a, a0) => ((a - a0) % TAU + TAU) % TAU;
+  const pieceOf = (x, z) => {
+    const a = Math.atan2(z - cz, x - cx);
+    for (let i = 0; i < pieces.length; i++) if (rel(a, pieces[i][0]) < rel(pieces[i][1], pieces[i][0])) return i;
+    return 0;
+  };
+
+  // 외피는 높이 방향으로 자르지 않음: 맨 아래부터 맨 위까지 한 장으로
+  const bands = [[y0, y1]];
+
+  const envMat = [].concat(env[0].userData.orig)[0];
+  const holder = new THREE.Group();
+  holder.name = S.cleanEnv ? 'facade (정리됨)' : 'facade';
+  model.matrixWorld.clone().invert().decompose(holder.position, holder.quaternion, holder.scale);
+  const addPiece = (geo, dir, name, glass, srcs) => {
+    // '방향 + 층별': 방향 조각을 슬래브 높이에서 다시 잘라, 층마다 한 조각씩 그 층과 함께 움직이게
+    if (S.envFloor && cutsY.length) {
+      const pos = geo.attributes.position, nor = geo.attributes.normal, idx = geo.index ? geo.index.array : null;
+      const n = idx ? idx.length : pos.count, tris = [];
+      const pt = (i) => [pos.getX(i), pos.getY(i), pos.getZ(i), nor ? nor.getX(i) : 0, nor ? nor.getY(i) : 0, nor ? nor.getZ(i) : 0];
+      for (let i = 0; i + 2 < n; i += 3) tris.push([0, 1, 2].map((q) => pt(idx ? idx[i + q] : i + q)));
+      geo.dispose();
+      splitBands(tris).forEach(({ P, N }, b) => {
+        if (P.length < 9) return;
+        const ng = new THREE.BufferGeometry();
+        ng.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+        ng.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+        const nm = new THREE.Mesh(ng, envMat);
+        nm.name = name + ' ' + (b + 1) + 'F';
+        nm.userData.orig = envMat;
+        nm.userData.env = { dir: dir.clone(), floor: true };
+        nm.userData.srcs = srcs;
+        if (glass !== undefined) nm.userData.glass = !!glass;
+        holder.add(nm);
+      });
+      return;
+    }
+    const nm = new THREE.Mesh(geo, envMat);
+    nm.name = name;
+    nm.userData.orig = envMat;
+    nm.userData.env = { dir: dir.clone() };
+    nm.userData.srcs = srcs;
+    if (glass !== undefined) nm.userData.glass = !!glass;
+    holder.add(nm);
+  };
+
+  if (S.cleanEnv) {
+    // ---------- 정리 모드: 높이마다 외피를 수평으로 잘라(단면) 네 면 각각의 '바깥 표면 지도'를 만든 뒤
+    //            평평한 곳은 평면으로 맞추고, 깊게 들어가거나 휜 곳(곡면·큰 개구부)은 그대로 살려 다시 만듦 ----------
+    const tris = [];
+    for (const m of env) eachTri(m, () => tris.push([va.x, va.y, va.z, vb.x, vb.y, vb.z, vc.x, vc.y, vc.z]));
+    const NB = 240;
+    const sideRange = [[v0, v1], [u0, u1], [v0, v1], [u0, u1]];
+    const toSH = (k, u, v) => k === 0 ? [v, u] : k === 1 ? [u, v] : k === 2 ? [v, -u] : [u, -v];
+    const toUV = (k, sv, h) => k === 0 ? [h, sv] : k === 1 ? [sv, h] : k === 2 ? [-h, sv] : [sv, -h];
+    const TAU2 = Math.PI * 2, relA = (a, a0) => ((a - a0) % TAU2 + TAU2) % TAU2;
+    const sideOf = (u, v) => {
+      const a = Math.atan2(v - vcn, u - uc);
+      for (let k = 0; k < 4; k++) { const a0 = cornerUVang[(k + 3) % 4]; if (relA(a, a0) < relA(cornerUVang[k], a0)) return k; }
+      return 0;
+    };
+    const Hh = y1 - y0;
+    const M = Math.max(12, Math.min(120, Math.round(Hh / (0.03 * minExt))));
+    const dy = Hh / M;
+    const step = Math.max(u1 - u0, v1 - v0) / (NB * 2);
+    // grid[k][j][i] = 면 k, 높이 j, 위치 i 에서 가장 바깥으로 나온 정도
+    const grid = [0, 1, 2, 3].map(() => Array.from({ length: M }, () => new Float32Array(NB).fill(-Infinity)));
+    const inner = [0, 1, 2, 3].map(() => Array.from({ length: M }, () => new Float32Array(NB).fill(Infinity)));
+    const put = (j, x, z) => {
+      const u = x * U.x + z * U.z, v = x * V.x + z * V.z;
+      const k = sideOf(u, v);
+      const [sv, h] = toSH(k, u, v), [r0, r1] = sideRange[k];
+      let bi = Math.floor((sv - r0) / (r1 - r0) * NB); if (bi < 0) bi = 0; if (bi >= NB) bi = NB - 1;
+      if (h > grid[k][j][bi]) grid[k][j][bi] = h;
+      if (h < inner[k][j][bi]) inner[k][j][bi] = h;
+    };
+    // 단면 자르기
+    for (const t of tris) {
+      const ys = [t[1], t[4], t[7]], tmin = Math.min(...ys), tmax = Math.max(...ys);
+      if (tmax - tmin < 1e-9) continue;
+      const jA = Math.max(0, Math.ceil((tmin - y0) / dy - 0.5)), jB = Math.min(M - 1, Math.floor((tmax - y0) / dy - 0.5));
+      for (let j = jA; j <= jB; j++) {
+        const yc = y0 + (j + 0.5) * dy, pts = [];
+        for (let e = 0; e < 3; e++) {
+          const p = e * 3, q = ((e + 1) % 3) * 3;
+          const ya = t[p + 1], yb = t[q + 1];
+          if ((ya - yc) * (yb - yc) <= 0 && ya !== yb) {
+            const f = (yc - ya) / (yb - ya);
+            pts.push([t[p] + (t[q] - t[p]) * f, t[p + 2] + (t[q + 2] - t[p + 2]) * f]);
+          }
+        }
+        if (pts.length < 2) continue;
+        const [A, B] = pts, L = Math.hypot(B[0] - A[0], B[1] - A[1]), ns = Math.min(Math.ceil(L / step), 4000);
+        for (let q = 0; q <= ns; q++) { const f = ns ? q / ns : 0; put(j, A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f); }
+      }
+    }
+    // 두께 (바깥-안쪽 차이의 중앙값)
+    const th = [];
+    for (let k = 0; k < 4; k++) for (let j = 0; j < M; j++) for (let i = 0; i < NB; i++) {
+      const d = grid[k][j][i] - inner[k][j][i]; if (isFinite(d) && d > 0 && d < 0.08 * minExt) th.push(d);
+    }
+    th.sort((a, b) => a - b);
+    const thick = Math.min(Math.max(th.length ? th[th.length >> 1] : 0, 0.008 * minExt), 0.04 * minExt);
+    const snap = 0.035 * minExt;                  // 이보다 얕게 들어가거나 나온 것(창 리빌, 프레임)은 평면으로
+    const wS = Math.max(2, Math.round(0.012 * minExt / ((u1 - u0 + v1 - v0) / 2 / NB))); // 핀 제거 폭
+
+    for (let k = 0; k < 4; k++) {
+      const G = grid[k];
+      // 1) 빈 칸 채우기 (가로로, 그다음 세로로)
+      const has = G.map((row) => row.some((h) => h > -Infinity));
+      if (!has.some(Boolean)) continue;
+      for (const row of G) {
+        let prev = -1;
+        for (let i = 0; i < NB; i++) if (row[i] > -Infinity) {
+          if (prev < 0) for (let g = 0; g < i; g++) row[g] = row[i];
+          else for (let g = prev + 1; g < i; g++) row[g] = row[prev] + (row[i] - row[prev]) * (g - prev) / (i - prev);
+          prev = i;
+        }
+        if (prev >= 0) for (let g = prev + 1; g < NB; g++) row[g] = row[prev];
+      }
+      for (let j = 0; j < M; j++) if (!has[j]) {
+        let a = j - 1; while (a >= 0 && !has[a]) a--;
+        let b = j + 1; while (b < M && !has[b]) b++;
+        const src = a >= 0 ? G[a] : G[b]; G[j] = Float32Array.from(src);
+      }
+      // 2) 좁은 핀·멀리언 제거, 좁은 틈 메우기 (가로 방향 열림·닫힘)
+      const morph = (arr, fn) => {
+        const out = new Float32Array(NB);
+        for (let i = 0; i < NB; i++) { let v = arr[i]; for (let q = Math.max(0, i - wS); q <= Math.min(NB - 1, i + wS); q++) v = fn(v, arr[q]); out[i] = v; }
+        return out;
+      };
+      for (let j = 0; j < M; j++) G[j] = morph(morph(morph(morph(G[j], Math.min), Math.max), Math.max), Math.min);
+      // 3) 가는 수평 띠(슬래브 테두리·창대) 제거: 세로 3칸 중앙값
+      const G2 = G.map((row, j) => {
+        const out = new Float32Array(NB);
+        for (let i = 0; i < NB; i++) {
+          const a = G[Math.max(0, j - 1)][i], b = row[i], c = G[Math.min(M - 1, j + 1)][i];
+          out[i] = Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
+        }
+        return out;
+      });
+      // 4) 주 평면 찾기: 가장 많이 나오는 높이. 그 높이에 정확히 붙은 칸이 40% 이상일 때만 '평평한 면'으로 봄
+      //    (볼록한 곡면처럼 평면이 없는 면은 손대지 않음)
+      const tight = 0.006 * minExt;
+      const vals = []; for (const row of G2) for (const h of row) vals.push(h);
+      const hist = new Map();
+      for (const h of vals) { const key = Math.round(h / tight); hist.set(key, (hist.get(key) || 0) + 1); }
+      let bestKey = 0, bestN = -1;
+      for (const [key, nn] of hist) { const tot = nn + (hist.get(key - 1) || 0) + (hist.get(key + 1) || 0); if (tot > bestN) { bestN = tot; bestKey = key; } }
+      const near = vals.filter((h) => Math.abs(h - bestKey * tight) <= 1.5 * tight).sort((a, b) => a - b);
+      const h0 = near.length ? near[near.length >> 1] : bestKey * tight;
+      const isFlatSide = near.length >= 0.4 * vals.length;
+      const flat = G2.map(() => new Uint8Array(NB));
+      if (isFlatSide) {
+        G2.forEach((row, j) => {
+          for (let i = 0; i < NB; i++) if (Math.abs(row[i] - h0) < 1.5 * tight) flat[j][i] = 1;
+          // 양옆이 평면으로 막힌 얕은 홈·돌출(창 리빌, 프레임)은 평면으로 메움. 끝까지 이어지는 곡선(둥근 모서리)은 그대로
+          let i = 0;
+          while (i < NB) {
+            if (flat[j][i]) { i++; continue; }
+            let e = i; let dev = 0;
+            while (e < NB && !flat[j][e]) { dev = Math.max(dev, Math.abs(row[e] - h0)); e++; }
+            if (i > 0 && e < NB && dev < snap) for (let q = i; q < e; q++) flat[j][q] = 1;
+            i = e;
+          }
+        });
+      }
+      // 5) 평면이 아닌 곳(곡면·깊은 개구부)은 살짝 고르게
+      let H2 = G2.map((row, j) => Float32Array.from(row, (h, i) => flat[j][i] ? h0 : h));
+      for (let it = 0; it < 2; it++) {
+        H2 = H2.map((row, j) => Float32Array.from(row, (h, i) => {
+          if (flat[j][i]) return h0;
+          // 가장자리(개구부 테두리 같은 큰 단차)는 섞지 않고 날카롭게 유지
+          let sm = 0, wt = 0;
+          for (let dj = -1; dj <= 1; dj++) for (let di = -2; di <= 2; di++) {
+            const jj = j + dj, ii = i + di; if (jj < 0 || jj >= M || ii < 0 || ii >= NB) continue;
+            const hv = H2[jj][ii]; if (Math.abs(hv - h) > snap) continue;
+            const w = (dj === 0 ? 2 : 1) * (3 - Math.abs(di)); sm += hv * w; wt += w;
+          }
+          return wt ? sm / wt : h;
+        }));
+      }
+      // 6) 표면 만들기: 행마다 대각선(4등분 경계) 사이를 같은 개수로 다시 나눠서 매끈한 격자로
+      const [r0, r1] = sideRange[k], bw = (r1 - r0) / NB;
+      const C2 = toSH(k, uc, vcn);
+      const cA = toSH(k, ...cornerUV[(k + 3) % 4]), cB = toSH(k, ...cornerUV[k]);
+      const sOnDiag = (cq, h) => Math.abs(cq[1] - C2[1]) < 1e-9 ? cq[0] : C2[0] + (h - C2[1]) * (cq[0] - C2[0]) / (cq[1] - C2[1]);
+      const hAt = (row, sv) => {
+        const f = (sv - r0) / bw - 0.5; const i0 = Math.max(0, Math.min(NB - 1, Math.floor(f))), i1 = Math.min(NB - 1, i0 + 1);
+        const t = Math.max(0, Math.min(1, f - i0)); return row[i0] * (1 - t) + row[i1] * t;
+      };
+      const NC = 120;
+      const rowsY = [y0, ...Array.from({ length: M }, (_, j) => y0 + (j + 0.5) * dy), y1];
+      const rowsH = [H2[0], ...H2, H2[M - 1]];
+      const outerP = [], innerP = [];
+      for (let r = 0; r < rowsY.length; r++) {
+        const row = rowsH[r];
+        // 끝점: 대각선 위. 끝의 높이에 따라 위치가 달라지므로 두 번 맞춤
+        // 모든 높이에서 같은 열 위치를 써서(모서리점 기준) 격자가 비틀리지 않게
+        const sa = cA[0], sb = cB[0];
+        const o = [], n = [];
+        for (let c = 0; c < NC; c++) {
+          const sv = sa + (sb - sa) * c / (NC - 1), h = hAt(row, sv);
+          o.push([sv, h]);
+          n.push([sv, h - thick]);
+        }
+        // 안쪽 끝점도 대각선 위로
+        outerP.push(o); innerP.push(n);
+      }
+      // 8방향이면 양 끝 15%를 모서리 조각으로 따로
+      const cuts8 = S.sectors === 8 ? [[0, Math.round(NC * 0.15)], [Math.round(NC * 0.15), Math.round(NC * 0.85)], [Math.round(NC * 0.85), NC - 1]] : [[0, NC - 1]];
+      const dirs8 = S.sectors === 8
+        ? [AX[(k + 3) % 4].clone().add(AX[k]).normalize(), AX[k], AX[k].clone().add(AX[(k + 1) % 4]).normalize()] : [AX[k]];
+      cuts8.forEach(([c0, c1], pi) => {
+        const pos = [], idx = [];
+        const vert = (sv, h, y) => { const [u, v] = toUV(k, sv, h); const [x, z] = toW(u, v); pos.push(x, y, z); };
+        const W1 = c1 - c0 + 1, R = rowsY.length;
+        const surface = (P) => {
+          const base = pos.length / 3;
+          for (let r = 0; r < R; r++) for (let c = c0; c <= c1; c++) vert(P[r][c][0], P[r][c][1], rowsY[r]);
+          for (let r = 0; r < R - 1; r++) for (let c = 0; c < W1 - 1; c++) {
+            const a = base + r * W1 + c, b = a + 1, d = a + W1, e = d + 1;
+            idx.push(a, d, b, b, d, e);
+          }
+        };
+        const strip = (A, B) => {
+          const base = pos.length / 3;
+          A.forEach(([sv, h, y]) => vert(sv, h, y)); B.forEach(([sv, h, y]) => vert(sv, h, y));
+          const n = A.length;
+          for (let q = 0; q < n - 1; q++) idx.push(base + q, base + n + q, base + q + 1, base + q + 1, base + n + q, base + n + q + 1);
+        };
+        surface(outerP); surface(innerP);
+        strip(outerP.map((row, r) => [...row[c0], rowsY[r]]), innerP.map((row, r) => [...row[c0], rowsY[r]]));
+        strip(outerP.map((row, r) => [...row[c1], rowsY[r]]), innerP.map((row, r) => [...row[c1], rowsY[r]]));
+        strip(outerP[0].slice(c0, c1 + 1).map((p) => [...p, rowsY[0]]), innerP[0].slice(c0, c1 + 1).map((p) => [...p, rowsY[0]]));
+        strip(outerP[R - 1].slice(c0, c1 + 1).map((p) => [...p, rowsY[R - 1]]), innerP[R - 1].slice(c0, c1 + 1).map((p) => [...p, rowsY[R - 1]]));
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        addPiece(geo, dirs8[pi], 'facade (정리됨)', undefined, env.map((m) => m.userData.src));
+      });
+    }
+  } else {
+    // ---------- 원본 외피 그대로: 실제 모델링한 외피 면을 대각선 경계에서 정확히 잘라 방향별로 나눔 ----------
+    // - 바깥 경계에 붙은 수직면(외피)만 쓰고, 덩어리(솔리드)의 윗면·바닥·안쪽 면은 제자리에 남김 → 뭉텅이가 아니라 '껍질'로 분리
+    // - 경계를 지나는 삼각형은 잘라서 양쪽에 나눠 줌 → 조각끼리 빈틈 없이 이어짐
+    const wedges = pieces.map(([a0, a1]) => [[Math.cos(a0), Math.sin(a0)], [Math.cos(a1), Math.sin(a1)]]);
+    const rests = []; // 원래 객체별로 남기는 안쪽 면 (층을 따라감)
+    const lerpV = (A, B, t) => A.map((v, i) => v + (B[i] - v) * t);
+    // 반평면으로 다각형 자르기 (Sutherland–Hodgman). 점 = [x,y,z,nx,ny,nz]
+    const clipHalf = (poly, d, sign) => {
+      const side = (p) => sign * (d[0] * (p[2] - cz) - d[1] * (p[0] - cx));
+      const out = [];
+      for (let i = 0; i < poly.length; i++) {
+        const A = poly[i], B = poly[(i + 1) % poly.length], sa = side(A), sb = side(B);
+        if (sa >= 0) out.push(A);
+        if ((sa >= 0) !== (sb >= 0)) out.push(lerpV(A, B, sa / (sa - sb)));
+      }
+      return out;
+    };
+    const emit = (P, N, poly) => {
+      for (let i = 1; i + 1 < poly.length; i++) for (const p of [poly[0], poly[i], poly[i + 1]]) { P.push(p[0], p[1], p[2]); N.push(p[3], p[4], p[5]); }
+    };
+    const keyTol = 1e-4 * Math.max(minExt, 1e-6);
+    for (const m of env) {
+      const glassM = isGlass(m);
+      // 원래 객체마다 따로 조각을 만듦 → 나중에 '외피 아님'으로 그 객체만 뺄 수 있게
+      const AP = pieces.map(() => []), AN = pieces.map(() => []);
+      const forcedM = envForce.get(m.userData.src) === true;
+      const g = m.geometry, nor = g.attributes.normal;
+      const nmx = new THREE.Matrix3().getNormalMatrix(m.matrixWorld);
+      const restT = [];
+      rests.push({ m, restT });
+      // 1) 삼각형 모으기 + 이어진 면(같은 꼭짓점을 공유) 단위로 묶기
+      const T = [], vid = new Map(), parent = [];
+      const idOf = (x, y, z) => {
+        const key = Math.round(x / keyTol) + ',' + Math.round(y / keyTol) + ',' + Math.round(z / keyTol);
+        let id = vid.get(key); if (id === undefined) { id = parent.length; parent.push(id); vid.set(key, id); } return id;
+      };
+      const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+      eachTri(m, (area, i0, i1, i2) => {
+        const tri = [va, vb, vc].map((v, q) => {
+          if (nor) e1.fromBufferAttribute(nor, [i0, i1, i2][q]).applyMatrix3(nmx).normalize(); else e1.copy(nrm);
+          return [v.x, v.y, v.z, e1.x, e1.y, e1.z];
+        });
+        cen.copy(va).add(vb).add(vc).multiplyScalar(1 / 3);
+        let bd = Infinity;
+        for (let k = 0; k < 4; k++) bd = Math.min(bd, (hi[k] - cen.dot(AX[k])) / ext[k]);
+        const ids = tri.map((p) => idOf(p[0], p[1], p[2]));
+        const r0 = find(ids[0]); parent[find(ids[1])] = r0; parent[find(ids[2])] = r0;
+        T.push({ tri, area, bd, horiz: Math.abs(nrm.y) > 0.6, id: ids[0], ids });
+      });
+      // 2) 이어진 면마다: 수직면의 절반 이상이 바깥 경계에 붙어 있으면 '바깥 외피', 아니면 '안쪽'(층을 따라감)
+      //    → 한 장의 면이 삼각형마다 갈라져 톱니처럼 쪼개지지 않음
+      const stat = new Map();
+      for (const t of T) {
+        const r = find(t.id); let st = stat.get(r); if (!st) stat.set(r, st = { vert: 0, near: 0, hor: 0, ys: [] });
+        if (!t.horiz) { st.vert += t.area; if (t.bd < 0.1) st.near += t.area; }
+        else { st.hor += t.area; st.ys.push((t.tri[0][1] + t.tri[1][1] + t.tri[2][1]) / 3); }
+      }
+      // 3) 나누기
+      //  - 바깥 경계에 붙은 면: 대각선에서 정확히 잘라 방향별로
+      //  - 바깥 외피에 이어져 있지만 매스 안으로 들어간 부분(움푹 들어간 곡면 등): 자르지 않고 통째로,
+      //    그 부분이 이어 붙어 있는 바깥 면의 방향 조각을 따라감 → 곡선이 끊기지 않음
+      const wedgeOf = (x, z) => {
+        const ang = Math.atan2(z - cz, x - cx);
+        for (let k = 0; k < pieces.length; k++) if (rel(ang, pieces[k][0]) < rel(pieces[k][1], pieces[k][0])) return k;
+        return 0;
+      };
+      const cls = T.map((t) => {
+        const st = stat.get(find(t.id));
+        if (st.stair === undefined) st.stair = stairLike(st.ys);
+        const outer = st.vert > 0 && st.near >= 0.5 * st.vert && st.hor <= st.vert && !st.stair; // 계단·계단 옆판은 제외
+        if (forcedM) return 'edge';                       // 직접 외피로 지정한 객체는 통째로 방향별 외피
+        if (!outer) return 'rest';
+        if (t.horiz && t.bd > 0.05) return 'rest';        // 지붕·바닥 같은 넓은 수평면
+        return t.bd < 0.1 ? 'edge' : 'recess';
+      });
+      // 변(꼭짓점 두 개) → 삼각형 목록 (변을 맞댄 이웃 찾기)
+      const byE = new Map();
+      const ek = (a, b) => a < b ? a + '_' + b : b + '_' + a;
+      T.forEach((t, i) => { for (let q = 0; q < 3; q++) { const k2 = ek(t.ids[q], t.ids[(q + 1) % 3]); let l = byE.get(k2); if (!l) byE.set(k2, l = []); l.push(i); } });
+      const recessGroups = [];
+      const lab = new Int32Array(T.length).fill(-1);
+      const seen = new Uint8Array(T.length);
+      for (let i = 0; i < T.length; i++) {
+        if (cls[i] !== 'recess' || seen[i]) continue;
+        // 들어간 부분 한 덩어리 모으기 + 맞닿은 바깥 면과 '맞닿은 변의 길이'를 방향별로 셈
+        // (면적으로 세면 잘게 쪼개진 면 — 구멍 많은 외피 — 이 불리해짐)
+        const group = [], votes = new Float64Array(pieces.length);
+        const stack = [i]; seen[i] = 1;
+        while (stack.length) {
+          const c = stack.pop(); group.push(c);
+          const tc = T[c];
+          for (let q = 0; q < 3; q++) {
+            const A = tc.tri[q], B = tc.tri[(q + 1) % 3];
+            const len = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]);
+            for (const nb of byE.get(ek(tc.ids[q], tc.ids[(q + 1) % 3]))) {
+              if (nb === c) continue;
+              if (cls[nb] === 'edge') { const p = T[nb].tri; votes[wedgeOf((p[0][0] + p[1][0] + p[2][0]) / 3, (p[0][2] + p[1][2] + p[2][2]) / 3)] += len; }
+              else if (cls[nb] === 'recess' && !seen[nb]) { seen[nb] = 1; stack.push(nb); }
+            }
+          }
+        }
+        let best = -1, bv = 0;
+        votes.forEach((v, k) => { if (v > bv) { bv = v; best = k; } });
+        group.forEach((g) => { lab[g] = best; });
+        if (best >= 0) recessGroups.push({ tris: group, k: best });
+      }
+      T.forEach((t, i) => {
+        if (cls[i] === 'rest') { restT.push(t.tri); return; }
+        if (cls[i] === 'recess') {
+          if (lab[i] < 0) restT.push(t.tri);               // 바깥 면과 안 닿으면 층을 따라감
+          return;                                           // 이어진 곳이 있으면 아래에서 따로 한 조각으로
+        }
+        for (let k = 0; k < pieces.length; k++) {
+          let poly = clipHalf(t.tri, wedges[k][0], 1);
+          if (poly.length >= 3) poly = clipHalf(poly, wedges[k][1], -1);
+          if (poly.length >= 3) emit(AP[k], AN[k], poly);
+        }
+      });
+      // 들어간 부분은 따로 한 조각(클릭해서 방향을 바꿀 수 있게), 기본 방향은 맞닿은 외피 쪽
+      for (const { tris, k } of recessGroups) {
+        const P = [], N = [];
+        for (const g of tris) emit(P, N, T[g].tri);
+        const ng = new THREE.BufferGeometry();
+        ng.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+        ng.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+        addPiece(ng, pieces[k][2], 'facade recess', glassM, [m.userData.src]);
+      }
+      AP.forEach((P, k) => {
+        if (!P.length) return;
+        const ng = new THREE.BufferGeometry();
+        ng.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+        ng.setAttribute('normal', new THREE.Float32BufferAttribute(AN[k], 3));
+        addPiece(ng, pieces[k][2], glassM ? 'facade glass' : 'facade', glassM, [m.userData.src]);
+      });
+    }
+    // 외피 객체 중 매스 안쪽 면·윗면은 원래 객체별로, 슬래브 높이마다 잘라 층을 따라가게 남김
+    for (const { m, restT } of rests) {
+      if (!restT.length) continue;
+      const key = keyOf(new THREE.Box3().expandByObject(m, false));
+      addBandMeshes(holder, bandsOrWhole(restT, key), [].concat(m.userData.orig)[0] || envMat, 'inner ' + (m.name || 'mass'), key, [m.userData.src]);
+    }
+  }
+  env.forEach((m) => m.parent && m.parent.remove(m));
+  if (holder.children.length) model.add(holder);
+}
+
+// 열린 윤곽 다듬기
+// 1) 허용 오차 안에서 직선으로 줄이고  2) 같은 방향으로 조금씩 꺾이는 구간은 곡선으로 인식해 원호로 맞춤
+//    (SketchUp처럼 짧은 직선 여러 개로 쪼개진 곡선도 원호로 복원)  3) 크게 꺾인 곳은 모서리로 유지
+function simplifyOpen(pts, minExt) {
+  if (pts.length < 3) return pts;
+  const tol = 0.006 * minExt;
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [i, j] = stack.pop();
+    const [ax, az] = pts[i], [bx, bz] = pts[j];
+    const L = Math.hypot(bx - ax, bz - az) || 1e-9;
+    let md = 0, mi = -1;
+    for (let k = i + 1; k < j; k++) {
+      const d = Math.abs((bx - ax) * (az - pts[k][1]) - (ax - pts[k][0]) * (bz - az)) / L;
+      if (d > md) { md = d; mi = k; }
+    }
+    if (md > tol && mi > 0) { keep[mi] = 1; stack.push([i, mi], [mi, j]); }
+  }
+  const ix = []; for (let k = 0; k < pts.length; k++) if (keep[k]) ix.push(k);
+  const Q = ix.map((k) => pts[k]);
+  const n = Q.length;
+  if (n < 3) return Q;
+  const len = (i) => Math.hypot(Q[i + 1][0] - Q[i][0], Q[i + 1][1] - Q[i][1]);
+  const turn = new Float32Array(n);
+  for (let i = 1; i < n - 1; i++) {
+    const t1 = Math.atan2(Q[i][1] - Q[i - 1][1], Q[i][0] - Q[i - 1][0]);
+    const t2 = Math.atan2(Q[i + 1][1] - Q[i][1], Q[i + 1][0] - Q[i][0]);
+    let t = t2 - t1; while (t > Math.PI) t -= 2 * Math.PI; while (t < -Math.PI) t += 2 * Math.PI;
+    turn[i] = t;
+  }
+  // 곡선 후보 꼭짓점: 작게 꺾이고(<45°) 양옆 변이 모두 짧음. 긴 직선이 나오면 곡선 구간은 거기서 끝남
+  const cand = (i) => i > 0 && i < n - 1 && Math.abs(turn[i]) > 0.3 * DEG && Math.abs(turn[i]) < 45 * DEG &&
+    Math.max(len(i - 1), len(i)) < 0.35 * minExt;
+  const out = [Q[0]];
+  let i = 1;
+  while (i < n - 1) {
+    if (!cand(i)) { out.push(Q[i]); i++; continue; }
+    // 같은 쪽으로 꺾이는 연속 구간
+    let j = i;
+    while (j + 1 < n - 1 && cand(j + 1) && Math.sign(turn[j + 1]) === Math.sign(turn[i])) j++;
+    const sweep = Math.abs([...turn.slice(i, j + 1)].reduce((a, b) => a + b, 0));
+    const a0 = i - 1, a1 = j + 1;               // 곡선 구간의 양 끝 (Q 기준)
+    const dense = pts.slice(ix[a0], ix[a1] + 1); // 원래 촘촘한 점들
+    const arc = (j > i || sweep > 20 * DEG) ? fitArc(dense, Q[a0], Q[a1], tol) : null;
+    if (arc) { for (let k = 1; k < arc.length - 1; k++) out.push(arc[k]); }
+    else for (let k = i; k <= j; k++) out.push(Q[k]); // 원으로 안 맞으면 그대로(꺾인 면)
+    i = j + 1;
+  }
+  out.push(Q[n - 1]);
+  return out;
+}
+// 점들에 원을 맞추고(최소제곱), 잘 맞으면 양 끝 사이를 3° 간격의 원호 점으로 돌려줌
+function fitArc(P, A, B, tol) {
+  if (P.length < 4) return null;
+  let mx = 0, mz = 0; for (const p of P) { mx += p[0]; mz += p[1]; } mx /= P.length; mz /= P.length;
+  let Suu = 0, Svv = 0, Suv = 0, Suuu = 0, Svvv = 0, Suvv = 0, Svuu = 0;
+  for (const p of P) {
+    const u = p[0] - mx, v = p[1] - mz;
+    Suu += u * u; Svv += v * v; Suv += u * v; Suuu += u * u * u; Svvv += v * v * v; Suvv += u * v * v; Svuu += v * u * u;
+  }
+  const det = Suu * Svv - Suv * Suv;
+  if (Math.abs(det) < 1e-12) return null;
+  const r1 = 0.5 * (Suuu + Suvv), r2 = 0.5 * (Svvv + Svuu);
+  const uc = (r1 * Svv - r2 * Suv) / det, vc = (r2 * Suu - r1 * Suv) / det;
+  const cx = uc + mx, cz = vc + mz;
+  const R = Math.sqrt(uc * uc + vc * vc + (Suu + Svv) / P.length);
+  let err = 0; for (const p of P) err += (Math.hypot(p[0] - cx, p[1] - cz) - R) ** 2;
+  err = Math.sqrt(err / P.length);
+  const chord = Math.hypot(B[0] - A[0], B[1] - A[1]);
+  let maxErr = 0; for (const p of P) maxErr = Math.max(maxErr, Math.abs(Math.hypot(p[0] - cx, p[1] - cz) - R));
+  if (!isFinite(R) || err > tol || maxErr > 2.5 * tol || R > 50 * chord) return null; // 원이 아니거나 거의 직선
+  // 휘어진 양 = 원호 중간이 현에서 떨어진 거리. 너무 작으면 직선으로
+  const sag = R - Math.sqrt(Math.max(R * R - chord * chord / 4, 0));
+  if (sag < 1.5 * tol) return [A, B];
+  const aA = Math.atan2(A[1] - cz, A[0] - cx), aB = Math.atan2(B[1] - cz, B[0] - cx);
+  const mid = P[P.length >> 1], aM = Math.atan2(mid[1] - cz, mid[0] - cx);
+  let d = aB - aA; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+  // 중간점이 원호 안쪽에 오도록 방향 결정
+  let dm = aM - aA; while (dm > Math.PI) dm -= 2 * Math.PI; while (dm < -Math.PI) dm += 2 * Math.PI;
+  if (Math.sign(dm) !== Math.sign(d) || Math.abs(dm) > Math.abs(d)) d = d > 0 ? d - 2 * Math.PI : d + 2 * Math.PI;
+  const steps = Math.max(2, Math.ceil(Math.abs(d) / (3 * DEG)));
+  const arc = [A];
+  for (let k = 1; k < steps; k++) { const a = aA + d * k / steps; arc.push([cx + R * Math.cos(a), cz + R * Math.sin(a)]); }
+  arc.push(B);
+  return arc;
+}
+function intersect(A, B, C2, D) {
+  const r = [B[0] - A[0], B[1] - A[1]], s = [D[0] - C2[0], D[1] - C2[1]];
+  const den = r[0] * s[1] - r[1] * s[0];
+  if (Math.abs(den) < 1e-12) return null;
+  const t = ((C2[0] - A[0]) * s[1] - (C2[1] - A[1]) * s[0]) / den;
+  return [A[0] + r[0] * t, A[1] + r[1] * t];
+}
+// 양 끝 변을 연장해 대각선(중심→매스 모서리)과 만나게 함
+function extendToDiag(P, c, cS, cE) {
+  const out = P.slice();
+  const L = polyLen(P);
+  const fix = (a, b, cc, atEnd) => {
+    const x = intersect(a, b, c, cc);
+    if (!x) return;
+    const end = atEnd ? out[out.length - 1] : out[0];
+    if (Math.hypot(x[0] - end[0], x[1] - end[1]) > 0.3 * L) return;
+    if (atEnd) out.push(x); else out.unshift(x);
+  };
+  if (out.length >= 2) {
+    fix(out[out.length - 2], out[out.length - 1], cE, true);
+    fix(out[1], out[0], cS, false);
+  }
+  return out;
+}
+// 열린 윤곽을 안쪽(중심 쪽)으로 두께만큼 띄우고, 양 끝은 대각선 위에 맞춤
+function offsetOpen(P, t, c, cS, cE) {
+  const n = P.length, out = [];
+  const nrmOf = (a, b) => {
+    let nx = b[1] - a[1], nz = -(b[0] - a[0]); const L = Math.hypot(nx, nz) || 1; nx /= L; nz /= L;
+    const mx = c[0] - (a[0] + b[0]) / 2, mz = c[1] - (a[1] + b[1]) / 2;
+    if (nx * mx + nz * mz < 0) { nx = -nx; nz = -nz; }
+    return [nx, nz];
+  };
+  for (let i = 0; i < n; i++) {
+    const n1 = i > 0 ? nrmOf(P[i - 1], P[i]) : nrmOf(P[0], P[1]);
+    const n2 = i < n - 1 ? nrmOf(P[i], P[i + 1]) : n1;
+    let mx = n1[0] + n2[0], mz = n1[1] + n2[1]; const L = Math.hypot(mx, mz) || 1; mx /= L; mz /= L;
+    const k = t / Math.max(0.35, mx * n1[0] + mz * n1[1]);
+    out.push([P[i][0] + mx * k, P[i][1] + mz * k]);
+  }
+  if (n >= 2) {
+    const s = intersect(out[0], out[1], c, cS); if (s) out[0] = s;
+    const e = intersect(out[n - 2], out[n - 1], c, cE); if (e) out[n - 1] = e;
+  }
+  return out;
+}
+function polyLen(P) { let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return L; }
+// 길이 d0~d1 구간만 잘라냄
+function cutPoly(P, d0, d1) {
+  const out = []; let acc = 0;
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1], b = P[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const lerp = (d) => { const f = L ? (d - acc) / L : 0; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
+    if (acc + L >= d0 && acc <= d1) {
+      if (!out.length) out.push(lerp(Math.max(d0, acc)));
+      if (acc + L <= d1) out.push(b); else { out.push(lerp(d1)); break; }
+    }
+    acc += L;
+  }
+  return out;
+}
+// 바깥 윤곽의 길이 비율에 맞춰 안쪽 윤곽도 같은 자리에서 자름
+function cutPolyFrac(I, O, d0, d1) {
+  const Lo = polyLen(O) || 1, Li = polyLen(I);
+  return cutPoly(I, d0 / Lo * Li, d1 / Lo * Li);
+}
+
+// 메시마다 원래 위치와 역할(바닥판·보·마감 / 외피 / 고정)을 정하고 층으로 묶음
+function computeParts() {
+  resetExplode();
+  parts = [];
+  if (!model) return;
+  shear.matrix.identity(); turn.rotation.set(0, 0, 0);
+  scene.updateMatrixWorld(true);
+  const meshes = [];
+  model.traverse((o) => { if (o.isMesh && !o.userData.isEdge && !o.userData.junk && o.geometry) meshes.push(o); });
+  const W = Math.max(S.size.x, 1e-6), D = Math.max(S.size.z, 1e-6), H = Math.max(S.size.y, 1e-6);
+
+  for (const m of meshes) {
+    const box = new THREE.Box3();
+    box.expandByObject(m, false);
+    if (box.isEmpty()) continue;
+    const sz = box.getSize(new THREE.Vector3());
+    const L = Math.max(sz.x, sz.z), t = Math.min(sz.x, sz.z), h = sz.y;
+    const horizontal = h <= Math.max(0.5 * t, 0.03 * H) || (h < 0.12 * H && h < 0.3 * L); // 판(슬래브)·보. 통짜 덩어리는 아님
+    let role, dir = new THREE.Vector3();
+    if (m.userData.env) { role = 'envelope'; dir = m.userData.env.dir.clone(); }
+    else {
+      role = roleByName(namesOf(m));
+      if (!role || role === 'envelope') role = horizontal ? 'plate' : 'fixed';
+    }
+    parts.push({ mesh: m, base: m.position.clone(), box, c: box.getCenter(new THREE.Vector3()), dir, role, horizontal,
+      area: sz.x * sz.z, inv: m.parent.matrixWorld.clone().invert(), level: 0 });
+  }
+
+  // 층 나누기: 넓은 바닥판(슬래브)을 기준으로, 맞붙은 마감은 같은 판으로 묶음
+  // 층의 기준은 '구조 슬래브'만: 얇은 마감(바닥 마감·천장 마감)은 층을 만들지 않고 가까운 슬래브에 붙음
+  //  → 천장 마감은 바로 위 슬래브(윗층)를, 바닥 마감은 바로 아래 슬래브를 따라감. 층 간격도 일정해짐
+  const wide = parts.filter((p) => p.role === 'plate' && p.area >= 0.15 * W * D);
+  const ths = wide.map((p) => p.box.max.y - p.box.min.y).filter((t) => t <= 0.1 * H).sort((a, b) => a - b);
+  const thRef = ths.length ? ths[Math.floor(ths.length * 0.8)] : 0;
+  const big = wide.filter((p) => { const t = p.box.max.y - p.box.min.y; return t > 0.1 * H || t >= 0.4 * thRef; })
+    .sort((a, b) => a.box.min.y - b.box.min.y);
+  const plates = [];
+  const tol = H * 0.02;
+  for (const p of big) {
+    const last = plates[plates.length - 1];
+    // 서로 파고든(겹친) 판만 하나로. 맞붙어 쌓인 판(예: 맨 위 슬래브 위의 지붕)은 각자 층
+    // 두께의 절반 이상 겹친 경우만 같은 판(이중 슬래브 등). 지붕 처마가 살짝 걸친 정도로는 합치지 않음
+    const ov = last ? Math.min(last.max, p.box.max.y) - Math.max(last.min, p.box.min.y) : -1;
+    const thin = last ? Math.min(last.max - last.min, p.box.max.y - p.box.min.y) : 0;
+    if (last && ov > 0.5 * thin) { last.max = Math.max(last.max, p.box.max.y); last.min = Math.min(last.min, p.box.min.y); }
+    else plates.push({ min: p.box.min.y, max: p.box.max.y });
+  }
+  // 슬래브 바로 위·아래에 얇은 판(두꺼운 바닥 마감, 이중 바닥, 천장판 등)이 따로 층으로 잡혔으면 그 슬래브 층에 합침
+  // ('진짜 슬래브' 두께가 아닌 판만 합침 → 맨 위 슬래브 위의 지붕처럼 두꺼운 판은 그대로 따로)
+  if (plates.length > 1 && thRef > 0) {
+    const real = (g) => (g.max - g.min) >= 0.7 * thRef;
+    const rs = plates.filter(real).map((g) => g.min);
+    const gaps = []; for (let i = 1; i < rs.length; i++) gaps.push(rs[i] - rs[i - 1]);
+    gaps.sort((x, y) => x - y);
+    const spacing = gaps.length ? gaps[gaps.length >> 1] : H / Math.max(1, plates.length);
+    const thr = 0.25 * spacing;
+    for (let i = 0; i < plates.length; i++) {
+      const g = plates[i]; if (real(g)) continue;
+      const below = plates[i - 1], above = plates[i + 1];
+      const gb = below && real(below) ? g.min - below.max : Infinity;
+      const ga = above && real(above) ? above.min - g.max : Infinity;
+      const tgt = gb <= ga ? (gb < thr ? below : null) : (ga < thr ? above : null);
+      if (!tgt) continue;
+      tgt.min = Math.min(tgt.min, g.min); tgt.max = Math.max(tgt.max, g.max);
+      plates.splice(i, 1); i--;
+    }
+  }
+  if (plates.length) {
+    // 보·마감·천장은 '맞닿아 이어진 것'을 따라 슬래브에 붙음:
+    //   슬래브 ← (맞닿음) 보 ← (맞닿음) 보 밑 천장 마감  → 천장 마감도 보와 같은 슬래브를 따라감
+    //   맞닿은 게 없으면 위아래로 가장 가까운 슬래브
+    const big2 = new Set(big);
+    const pl = parts.filter((p) => p.role === 'plate');
+    const lvOfBig = new Map();
+    big.forEach((p) => { plates.forEach((g, i) => { if (p.box.min.y >= g.min - 1e-9 && p.box.max.y <= g.max + 1e-9) lvOfBig.set(p, i); }); });
+    const tT = Math.max(H * 0.004, 1e-6);
+    const touch = (a, b) => {
+      const ox = Math.min(a.box.max.x, b.box.max.x) - Math.max(a.box.min.x, b.box.min.x);
+      const oz = Math.min(a.box.max.z, b.box.max.z) - Math.max(a.box.min.z, b.box.min.z);
+      if (ox <= 0 || oz <= 0) return false;
+      if (Math.abs(a.box.min.y - b.box.max.y) < tT || Math.abs(b.box.min.y - a.box.max.y) < tT) return true;
+      // 살짝 파고든 경우(보 윗면이 슬래브 안으로 들어간 것 등)만 인정. 크게 겹친 큰 상자끼리는 닿은 것으로 보지 않음
+      const oy = Math.min(a.box.max.y, b.box.max.y) - Math.max(a.box.min.y, b.box.min.y);
+      const tmin = Math.min(a.box.max.y - a.box.min.y, b.box.max.y - b.box.min.y);
+      return oy > 0 && oy <= 0.6 * tmin && ox * oz >= 0.3 * Math.min(a.area, b.area);
+    };
+    const lvl = new Map();
+    let frontier = [];
+    for (const p of pl) if (big2.has(p) && lvOfBig.has(p)) { lvl.set(p, lvOfBig.get(p)); frontier.push(p); }
+    const rest = pl.filter((p) => !lvl.has(p));
+    while (frontier.length && rest.length) {
+      const next = [];
+      for (let i = rest.length - 1; i >= 0; i--) {
+        const q = rest[i];
+        // 이번 단계에서 맞닿은 것들 중: 위에 있는 판(내가 매달린 쪽)을 우선
+        let pick = null;
+        for (const f of frontier) if (touch(q, f)) {
+          if (!pick || (f.box.min.y > pick.box.min.y)) pick = f;
+        }
+        if (pick) { lvl.set(q, lvl.get(pick)); next.push(q); rest.splice(i, 1); }
+      }
+      frontier = next;
+    }
+    for (const p of parts) {
+      if (p.role === 'plate') {
+        if (lvl.has(p)) { p.level = lvl.get(p); continue; }
+        // 맞닿은 게 없으면 수직으로 가장 가까운 판
+        let best = 0, bd = Infinity;
+        plates.forEach((g, i) => {
+          const d = p.box.max.y < g.min ? g.min - p.box.max.y : p.box.min.y > g.max ? p.box.min.y - g.max : 0;
+          if (d < bd - 1e-9) { bd = d; best = i; }
+        });
+        p.level = best;
+      } else {
+        // 벽·기둥·외피는 딛고 선 판의 층으로
+        let lv = 0;
+        plates.forEach((pl, i) => { if (pl.min <= p.box.min.y + tol) lv = i; });
+        p.level = lv;
+      }
+    }
+    S.levels = plates.length;
+  } else {
+    const sorted = [...parts].sort((a, b) => a.box.min.y - b.box.min.y);
+    let level = -1, start = -Infinity;
+    for (const p of sorted) { if (p.box.min.y - start > H * 0.08) { level++; start = p.box.min.y; } p.level = level; }
+    S.levels = level + 1;
+  }
+
+  // 바깥 외피 조각은 모두 같은 높이 기준(가장 낮은 외피의 층)으로 함께 움직임 → 높이가 따로 놀지 않음
+  const envParts = parts.filter((p) => p.role === 'envelope' && !p.mesh.userData.env?.floor); // 층별로 자른 외피는 자기 층을 따라감
+  if (envParts.length) { const lv = Math.min(...envParts.map((p) => p.level)); envParts.forEach((p) => { p.level = lv; }); }
+  // 안쪽 매스 그룹: 그룹에 든 요소 + 그 덩어리 안에 들어 있는 요소(바닥·천장 등)를 모두 한 층으로 묶음
+  (S.innerBoxes || []).forEach((gb, gi) => {
+    const pad = 0.02 * Math.max(gb.max.x - gb.min.x, gb.max.z - gb.min.z, gb.max.y - gb.min.y);
+    const big = gb.clone().expandByScalar(pad);
+    // 덩어리 안에 든 '납작한' 판(큐브의 바닥·지붕 등)만 함께 묶음. 계단처럼 키가 있는 것은 자기 층에 남김
+    const flat = (p) => { const h = p.box.max.y - p.box.min.y; return h <= Math.max(0.05 * H, 0.5 * Math.min(p.box.max.x - p.box.min.x, p.box.max.z - p.box.min.z)) && h < 0.08 * H; };
+    const mem = parts.filter((p) => p.role !== 'envelope' && (p.mesh.userData.innerMass === gi + 1 || (flat(p) && big.containsBox(p.box))));
+    if (!mem.length) return;
+    const y0 = Math.min(...mem.map((p) => p.box.min.y));
+    let lv = 0;
+    if (plates.length) plates.forEach((g, i) => { if (g.min <= y0 + tol) lv = i; });
+    mem.forEach((p) => { p.level = lv; p.dir = new THREE.Vector3(); p.group = gi + 1; });
+  });
+
+  // 자동 판단 기록 + 직접 고친 값(클릭해서 지정) 덮어쓰기
+  for (const p of parts) {
+    p.key = partKey(p);
+    p.auto = { level: p.level, dir: p.dir.clone(), lift: false, mat: S.autoGlass && isGlass(p.mesh) ? 'glass' : 'base', shaft: !!p.mesh.userData.stair };
+    resolvePart(p);
+    p.mesh.visible = !hidden.has(p.key);
+  }
+  updateHiddenUI();
+
+  const n = { envelope: 0, plate: 0, fixed: 0 };
+  parts.forEach((p) => n[p.role]++);
+  const nGroup = (S.innerBoxes || []).length;
+  $('exInfo').textContent = `${S.levels}개 층 · 외피 조각 ${n.envelope} · 바닥판·보·마감 ${n.plate} · 고정 ${n.fixed}` + (nGroup ? ` · 안쪽 매스 ${nGroup}개(묶음)` : '') + (S.junkCount ? ` · 숨긴 선·조각 ${S.junkCount}` : '') + (parts.some((p) => p.shaft) ? ` · 수직 동선 ${parts.filter((p) => p.shaft).length}` : '') + ` · 매스 방향 ${(S.massAngle || 0).toFixed(0)}°`;
+}
+
+// ---- 부재 직접 고치기: 클릭한 부재의 층과 바깥으로 떨어지는 방향을 바꿈 ----
+const overrides = new Map(); // key → { level, dir }
+const hist = { past: [], future: [] }; // 되돌리기 기록
+function partKey(p) { return [p.c.x, p.c.y, p.c.z].map((v) => v.toFixed(3)).join(',') + '|' + Math.round(p.area * 1000); }
+const envForce = new Map();    // 원래 객체 번호 → true(외피로 지정) / false(외피 아님)
+const srcsOf = (m) => (m.userData.srcs || [m.userData.src]).filter(Boolean);
+const noSplit = new Set();     // 층마다 자르지 않을 원래 객체
+const hidden = new Set();      // 지운 부재 (화면·저장에서 뺌, 되살리기 가능)
+let sel = [], selMat = null;   // 고른 부재들 (Shift+클릭으로 여러 개)
+let selected = null;           // 첫 번째로 고른 것 (기준)
+function clearSel() {
+  for (const p of sel) if (p.mesh.userData.selPrev !== undefined) { p.mesh.material = p.mesh.userData.selPrev; delete p.mesh.userData.selPrev; }
+  sel = []; selected = null;
+}
+function selectPart(p, add = false) {
+  if (!add) clearSel();
+  else if (!p) return;
+  if (p) {
+    const i = sel.indexOf(p);
+    if (i >= 0 && add) { // 다시 누르면 빼기
+      if (p.mesh.userData.selPrev !== undefined) { p.mesh.material = p.mesh.userData.selPrev; delete p.mesh.userData.selPrev; }
+      sel.splice(i, 1);
+    } else if (i < 0) {
+      if (!selMat) selMat = new THREE.MeshBasicMaterial({ color: 0xf2a57a, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
+      p.mesh.userData.selPrev = p.mesh.material; p.mesh.material = selMat;
+      sel.push(p);
+    }
+  }
+  selected = sel[0] || null;
+  $('partBox').style.display = sel.length ? 'block' : 'none';
+  refreshPartBox();
+}
+function refreshPartBox() {
+  const p = selected; if (!p) return;
+  const roleName = p.group ? '안쪽 매스(묶음)' : ({ envelope: '외피', plate: '바닥판·보·마감', fixed: '기둥·코어·기타' }[p.role] || p.role);
+  $('pbName').textContent = sel.length > 1 ? `${sel.length}개 선택됨` : (p.mesh.name || '(이름 없음)') + ' · ' + roleName;
+  const lvls = [...new Set(sel.map((q) => q.level))];
+  $('pbLevel').textContent = (lvls.length === 1 ? `${lvls[0] + 1}층 기준` : '층 여러 개') + (sel.some((q) => overrides.get(q.key)) ? ' (직접 지정)' : '');
+  const dirs = [...new Set(sel.map((q) => dirIndex(q.dir)))];
+  const k = dirs.length === 1 ? dirs[0] : -9;
+  $('pbGroup').style.display = sel.length > 1 ? '' : 'none';
+  $('pbWhole').style.display = sel.some((q) => q.mesh.userData.srcKey) ? '' : 'none';
+  const allShaft = sel.every((q) => q.shaft);
+  const allEnv = sel.every((q) => q.role === 'envelope');
+  $('pbEnv').textContent = allEnv ? '외피에서 빼기' : '외피로 지정';
+  $('pbEnv').classList.toggle('on', allEnv);
+  $('pbShaft').textContent = '수직 동선: ' + (allShaft ? '켜짐' : sel.some((q) => q.shaft) ? '일부' : '꺼짐');
+  $('pbShaft').classList.toggle('on', allShaft);
+  const mats = [...new Set(sel.map((q) => q.mat))];
+  document.querySelectorAll('#pbMats button').forEach((b) => b.classList.toggle('on', mats.length === 1 && mats[0] === b.dataset.mat));
+
+  // 방향 버튼에 지금 화면에서 그 방향이 가리키는 화살표를 붙임
+  const ARW = ['→', '↗', '↑', '↖', '←', '↙', '↓', '↘'];
+  const q = new THREE.Quaternion().setFromEuler(turn.rotation);
+  document.querySelectorAll('#pbDirs button').forEach((b) => {
+    const i = +b.dataset.k;
+    b.classList.toggle('on', i === k);
+    if (i < 0 || !S.axes) return;
+    const w = S.axes[i].clone().applyQuaternion(q);
+    const c0 = new THREE.Vector3().applyMatrix4(shear.matrix).project(camera);
+    const c1 = w.clone().applyMatrix4(shear.matrix).project(camera);
+    const ang = Math.atan2(c1.y - c0.y, c1.x - c0.x);
+    b.textContent = ARW[((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8] + ' 면' + (i + 1);
+  });
+}
+function dirIndex(d) {
+  if (d.lengthSq() < 1e-6) return -1;
+  let best = -1, bv = -2;
+  (S.axes || []).forEach((a, i) => { const v = a.dot(d); if (v > bv) { bv = v; best = i; } });
+  return best;
+}
+function updateHiddenUI() {
+  const n = parts.filter((p) => hidden.has(p.key)).length;
+  const b = $('unhideBtn'); if (!b) return;
+  b.style.display = n ? '' : 'none'; b.textContent = `지운 부재 ${n}개 되살리기`;
+}
+function deleteSelected() {
+  if (!sel.length) return;
+  pushHistory();
+  const list = sel.slice();
+  clearSel(); $('partBox').style.display = 'none';
+  list.forEach((p) => { hidden.add(p.key); p.mesh.visible = false; });
+  applyExplode(); updateHiddenUI();
+  toast(`${list.length}개 지움 · Ctrl+Z로 되돌리기`);
+}
+// 자동 판단 + 직접 지정 값을 합쳐 부재의 층·방향을 정함
+// '위로 분리'된 안쪽 매스는 모든 층 위(맨 위층 + 1)로 통째로 떠오르고, 수평으로는 움직이지 않음
+function resolvePart(p) {
+  const ov = overrides.get(p.key) || {};
+  p.lift = ov.lift !== undefined ? ov.lift : p.auto.lift;
+  p.level = ov.level !== undefined ? ov.level : (p.lift ? S.levels : p.auto.level);
+  p.dir = (ov.dir !== undefined ? ov.dir : (p.lift ? new THREE.Vector3() : p.auto.dir)).clone();
+  p.mat = ov.mat !== undefined ? ov.mat : p.auto.mat;
+  p.mesh.userData.matKey = p.mat;
+  p.shaft = ov.shaft !== undefined ? ov.shaft : p.auto.shaft;
+  p.mesh.userData.shaft = p.shaft;
+}
+// patch: 값 또는 (부재 → 값) 함수
+function setOverride(patch) {
+  if (!sel.length) return;
+  pushHistory();
+  for (const p of sel) {
+    const v = {};
+    if (patch.level !== undefined) v.level = typeof patch.level === 'function' ? patch.level(p) : patch.level;
+    if (patch.dir !== undefined) v.dir = (typeof patch.dir === 'function' ? patch.dir(p) : patch.dir).clone();
+    if (patch.lift !== undefined) v.lift = patch.lift;
+    if (patch.mat !== undefined) v.mat = patch.mat;
+    if (patch.shaft !== undefined) v.shaft = patch.shaft;
+    const ov = Object.assign(overrides.get(p.key) || {}, v);
+    if (v.lift !== undefined) { delete ov.level; delete ov.dir; } // 분리를 켜고 끌 때는 층·방향을 새로 정함
+    overrides.set(p.key, ov);
+    resolvePart(p);
+  }
+  if (patch.mat !== undefined || patch.shaft !== undefined) applyStyle();
+  applyExplode(); refreshPartBox();
+}
+
+function applyExplode() {
+  guides.clear();
+  if (!parts.length) return;
+  const H = Math.max(S.size.y, 1e-6);
+  const gapV = S.exV * H * 0.55;                       // 층 사이 간격
+  const gapH = S.exH * Math.max(S.size.x, S.size.z) * 0.45; // 외피 밀어내기 거리
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  const pts = [];
+  // '위로 분리'된 안쪽 매스: 분해된 나머지 전체의 맨 위보다 조금 더 위로, 서로의 배치는 유지한 채 통째로
+  let liftShift = 0;
+  const lifted = parts.filter((p) => p.lift);
+  if (lifted.length && gapV > 0) {
+    let top = -Infinity;
+    for (const p of parts) if (!p.lift) top = Math.max(top, p.box.max.y + p.level * gapV + Math.max(0, p.dir.y) * gapH * 0.6);
+    const base = Math.min(...lifted.map((p) => p.box.min.y));
+    liftShift = top + 0.8 * gapV - base;
+  }
+  for (const p of parts) {
+    const d = p.lift && !overrides.get(p.key)?.level
+      ? new THREE.Vector3(p.dir.x * gapH, liftShift, p.dir.z * gapH)
+      : new THREE.Vector3(p.dir.x * gapH, p.level * gapV + p.dir.y * gapH * 0.6, p.dir.z * gapH);
+    // turn 공간의 이동량을 메시 부모의 좌표로 바꿈
+    a.copy(p.c).applyMatrix4(p.inv);
+    b.copy(p.c).add(d).applyMatrix4(p.inv);
+    p.mesh.position.copy(p.base).add(b.sub(a));
+    p.dy = d.y;
+    if (S.guides && p.mesh.visible && d.lengthSq() > 1e-12 && pts.length < 4000 * 6) {
+      const y = p.box.min.y, { min, max } = p.box;
+      for (const [x, z] of [[min.x, min.z], [max.x, min.z], [max.x, max.z], [min.x, max.z]]) {
+        pts.push(x, y, z, x + d.x, y + d.y, z + d.z);
+      }
+    }
+  }
+  if (pts.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    const ls = new THREE.LineSegments(g, guideMat);
+    const unit = Math.max(S.size.length(), 1e-6) / 120;
+    guideMat.dashSize = unit; guideMat.gapSize = unit * 0.7;
+    ls.computeLineDistances();
+    guides.add(ls);
+  }
+  drawShafts();
+}
+
+// 수직 동선 색 기둥: 위아래로 겹치는 계단끼리 묶어, 분해된 맨 아래 계단부터 맨 위 계단까지 하나의 반투명 기둥
+function drawShafts() {
+  shafts.children.forEach((c) => c.geometry.dispose());
+  shafts.clear();
+  if (!S.shaft) return;
+  const st = parts.filter((p) => p.shaft && p.mesh.visible);
+  if (!st.length) return;
+  const U = (S.axes && S.axes[0]) || new THREE.Vector3(1, 0, 0), V = (S.axes && S.axes[1]) || new THREE.Vector3(0, 0, 1);
+  // 매스 방향 기준의 평면 사각형
+  const rects = st.map((p) => {
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const x of [p.box.min.x, p.box.max.x]) for (const z of [p.box.min.z, p.box.max.z]) {
+      const u = x * U.x + z * U.z, v = x * V.x + z * V.z;
+      u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+    }
+    return { u0, u1, v0, v1, y0: p.box.min.y + (p.dy || 0), y1: p.box.max.y + (p.dy || 0) };
+  });
+  const par = rects.map((_, i) => i);
+  const fd = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+  // 평면에서 절반 이상 겹치는 계단끼리만 한 기둥 (옆에 붙어 있다고 합치지 않음)
+  for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+    const a = rects[i], b = rects[j];
+    const ou = Math.min(a.u1, b.u1) - Math.max(a.u0, b.u0), ov = Math.min(a.v1, b.v1) - Math.max(a.v0, b.v0);
+    if (ou <= 0 || ov <= 0) continue;
+    const small = Math.min((a.u1 - a.u0) * (a.v1 - a.v0), (b.u1 - b.u0) * (b.v1 - b.v0));
+    if (ou * ov >= 0.5 * small) par[fd(j)] = fd(i);
+  }
+  const groups = new Map();
+  rects.forEach((r, i) => { const k = fd(i); const g = groups.get(k); if (!g) groups.set(k, { ...r }); else Object.assign(g, { u0: Math.min(g.u0, r.u0), u1: Math.max(g.u1, r.u1), v0: Math.min(g.v0, r.v0), v1: Math.max(g.v1, r.v1), y0: Math.min(g.y0, r.y0), y1: Math.max(g.y1, r.y1) }); });
+  // 기둥 길이 조절: 기둥마다 위·아래 끝을 건물 높이 비율만큼 늘이거나(+) 줄임(−)
+  const Hs = Math.max((S.size && S.size.y) || 1, 1e-6);
+  const sc = Math.max(S.radius || 1, 1e-6) * 0.02;
+  for (const g of groups.values()) {
+    const key = [g.u0, g.u1, g.v0, g.v1].map((x) => Math.round(x / sc)).join(',');
+    const adj = shaftAdj.get(key) || { top: 0, bot: 0 };
+    g.y1 += adj.top * Hs; g.y0 -= adj.bot * Hs;
+    if (g.y1 - g.y0 < 0.01 * Hs) { const mid = (g.y0 + g.y1) / 2; g.y0 = mid - 0.005 * Hs; g.y1 = mid + 0.005 * Hs; }
+    const P = (u, v, y) => [U.x * u + V.x * v, y, U.z * u + V.z * v];
+    const c = [P(g.u0, g.v0, 0), P(g.u1, g.v0, 0), P(g.u1, g.v1, 0), P(g.u0, g.v1, 0)];
+    const pos = [];
+    const quad = (a, b, c2, d) => pos.push(...a, ...b, ...c2, ...a, ...c2, ...d);
+    const at = (p, y) => [p[0], y, p[2]];
+    for (let i = 0; i < 4; i++) { const A = c[i], B = c[(i + 1) % 4]; quad(at(A, g.y0), at(B, g.y0), at(B, g.y1), at(A, g.y1)); }
+    quad(at(c[0], g.y1), at(c[1], g.y1), at(c[2], g.y1), at(c[3], g.y1));
+    quad(at(c[0], g.y0), at(c[1], g.y0), at(c[2], g.y0), at(c[3], g.y0));
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const m = new THREE.Mesh(geo, key === selShaft ? shaftSelMat : shaftMat);
+    m.userData.shaftKey = key;
+    m.renderOrder = 2;
+    shafts.add(m);
+  }
+}
+
+// 하나로 합쳐진 메시를 서로 붙어 있는 삼각형끼리 나눔
+function splitConnected(notify = true) {
+  if (!model) return;
+  resetExplode();
+  const meshes = [];
+  model.traverse((o) => { if (o.isMesh && !o.userData.isEdge && !o.userData.junk && o.geometry && o.geometry.attributes.position) meshes.push(o); });
+  let made = 0;
+  for (const m of meshes) {
+    const src = m.geometry.clone();
+    for (const k of Object.keys(src.attributes)) if (k !== 'position') src.deleteAttribute(k);
+    src.morphAttributes = {};
+    const g = mergeVertices(src, 1e-6 * Math.max(S.radius, 1));
+    const idx = g.index ? g.index.array : null;
+    if (!idx) continue;
+    const pos = g.attributes.position;
+    const parent = new Int32Array(pos.count).map((_, i) => i);
+    const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+    for (let t = 0; t < idx.length; t += 3) {
+      const r0 = find(idx[t]), r1 = find(idx[t + 1]), r2 = find(idx[t + 2]);
+      parent[r1] = r0; parent[find(r2)] = r0;
+    }
+    const groups = new Map();
+    for (let t = 0; t < idx.length; t += 3) {
+      const r = find(idx[t]);
+      if (!groups.has(r)) groups.set(r, []);
+      groups.get(r).push(t);
+    }
+    if (groups.size < 2 || groups.size > 3000) continue;
+    const holder = new THREE.Group();
+    holder.position.copy(m.position); holder.quaternion.copy(m.quaternion); holder.scale.copy(m.scale);
+    for (const tris of groups.values()) {
+      const arr = new Float32Array(tris.length * 9);
+      let o = 0;
+      for (const t of tris) for (let j = 0; j < 3; j++) {
+        const v = idx[t + j];
+        arr[o++] = pos.getX(v); arr[o++] = pos.getY(v); arr[o++] = pos.getZ(v);
+      }
+      const ng = new THREE.BufferGeometry();
+      ng.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+      ng.computeVertexNormals();
+      const nm = new THREE.Mesh(ng, m.material);
+      nm.name = m.name;
+      nm.userData.attributes = m.userData.attributes;
+      nm.userData.orig = Array.isArray(m.userData.orig) ? m.userData.orig[0] : m.userData.orig;
+      nm.userData.src = m.userData.src + '.' + holder.children.length;
+      holder.add(nm);
+    }
+    m.parent.add(holder);
+    m.parent.remove(m);
+    made += groups.size;
+    g.dispose(); src.dispose();
+  }
+  if (!notify) return;
+  if (made) {
+    S.forceSplit = true;
+    build();
+    toast(`${made}개 덩어리로 나눴어요.`);
+  } else {
+    computeParts(); applyExplode();
+    toast('더 나눌 수 있는 덩어리가 없어요. 모델링 프로그램에서 객체나 그룹으로 나눠 주세요.', 4000);
+  }
+}
+
+function buildEdges() {
+  edgeObjs.forEach((e) => { e.parent && e.parent.remove(e); e.geometry.dispose(); });
+  edgeObjs = [];
+  if (!model) return;
+  const meshes = [];
+  model.traverse((o) => { if (o.isMesh && !o.userData.isEdge && !o.userData.junk && o.geometry) meshes.push(o); });
+  for (const m of meshes) {
+    try {
+      const eg = new THREE.EdgesGeometry(m.geometry, S.edgeAngle);
+      if (!eg.attributes.position || eg.attributes.position.count === 0) { eg.dispose(); continue; }
+      const lg = new LineSegmentsGeometry().fromEdgesGeometry(eg);
+      eg.dispose();
+      const ls = new LineSegments2(lg, edgeMat);
+      ls.userData.isEdge = true;
+      ls.raycast = () => {};
+      m.add(ls);
+      edgeObjs.push(ls);
+    } catch (err) { console.warn('edge build failed', err); }
+  }
+}
+
+/* ============ 재질 ============ */
+// 유리·커튼월 찾기: 이름(레이어·그룹·재질)에 유리 관련 말이 있거나, 원래 재질이 투명하거나 하늘색·파란색 계열
+const GLASS_RE = /glass|glazing|curtain|window|유리|커튼월|창호|창문|글라스/i;
+function isGlass(m) {
+  if (m.userData.glass !== undefined) return m.userData.glass;
+  let g = false;
+  try { if (GLASS_RE.test(namesOf(m))) g = true; } catch (e) { /* 모델 밖 */ }
+  for (const mt of [].concat(m.userData.orig || [])) {
+    if (!mt) continue;
+    if ((mt.transparent && mt.opacity < 0.95) || mt.opacity < 0.95 || (mt.transmission || 0) > 0.2) g = true;
+    if (mt.color) {
+      const hsl = {}; mt.color.getHSL(hsl);
+      if (hsl.h > 0.47 && hsl.h < 0.65 && hsl.s > 0.25 && hsl.l > 0.35) g = true; // 하늘색~파란색
+    }
+  }
+  return g;
+}
+const MAT_LIST = [
+  { key: 'base', name: '기본', color: null },
+  { key: 'glass', name: '유리', color: 0x8fc3e6, opacity: 0.38 },
+  { key: 'concrete', name: '콘크리트', color: 0xc9c5bd },
+  { key: 'wood', name: '목재', color: 0xc9a27a },
+  { key: 'metal', name: '금속', color: 0x8d939b },
+  { key: 'brick', name: '벽돌', color: 0xb5674d },
+  { key: 'green', name: '조경', color: 0x9fbf8a },
+  { key: 'accent', name: '강조', color: 0xe8875a },
+];
+const matCache = {};
+function matFor(key, style) {
+  const id = key + '|' + style;
+  if (matCache[id]) return matCache[id];
+  const def = MAT_LIST.find((m) => m.key === key);
+  const opts = { color: def.color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 };
+  if (def.opacity) Object.assign(opts, { transparent: true, opacity: def.opacity, depthWrite: false });
+  return (matCache[id] = style === 'shade' ? new THREE.MeshLambertMaterial(opts) : new THREE.MeshBasicMaterial(opts));
+}
+
+// 계단 자체도 기둥 색을 옅게 섞어 칠함
+const tintCache = {};
+function shaftTint(style) {
+  if (!tintCache[style]) tintCache[style] = style === 'shade'
+    ? new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 })
+    : new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
+  tintCache[style].color.set(0xffffff).lerp(shaftMat.color, 0.55);
+  return tintCache[style];
+}
+function applyStyle() {
+  if (!model) return;
+  model.traverse((o) => {
+    if (o.userData.isEdge) { o.visible = S.edges; return; }
+    if (o.isMesh && o.userData.orig !== undefined) {
+      const key = o.userData.matKey || 'base';
+      let m;
+      if (S.shaft && o.userData.shaft && key === 'base') m = shaftTint(S.style === 'shade' ? 'shade' : 'line');
+      else if (S.style === 'orig' && key === 'base') m = o.userData.orig;
+      else if (key !== 'base') m = matFor(key, S.style === 'shade' ? 'shade' : 'line');
+      else m = S.style === 'line' ? fillMat : shadeMat;
+      if (o.userData.selPrev !== undefined) o.userData.selPrev = m; else o.material = m; // 선택 표시 중이면 해제 후 적용
+    } else if (o.userData.isCurve) {
+      o.material = curveMat;
+    }
+  });
+}
+
+function updateInfo() {
+  const { n, tris } = countMeshes(model);
+  const s = S.size;
+  $('info').innerHTML =
+    `<b>${S.name}</b><br>` +
+    `메시 ${n}개 · 삼각형 ${tris.toLocaleString()}<br>` +
+    `크기 W ${fmt(s.x)} × D ${fmt(s.z)} × H ${fmt(s.y)} <span title="파일에 저장된 단위 그대로">(모델 단위)</span>`;
+  $('tbName').textContent = S.name;
+}
+
+/* ============ 투상 ============ */
+function applyView() {
+  const v = S.view;
+  const isAxo = v === 'axo45' || v === 'axo30';
+  const base = v === 'axo45' ? 45 : v === 'axo30' ? 30 : 0;
+  turn.rotation.set(0, (base + S.turn * 90) * DEG, 0);
+
+  if (isAxo) {
+    // 평면 사선 투상(plan oblique): 위에서 내려다본 평면에 높이를 화면 위쪽으로 밀어 올림
+    const k = S.hRatio;
+    shear.matrix.set(
+      1, 0, 0, 0,
+      0, 1, 0, 0,
+      0, -k, 1, 0,
+      0, 0, 0, 1);
+  } else {
+    shear.matrix.identity();
+  }
+  shear.matrixWorldNeedsUpdate = true;
+  scene.updateMatrixWorld(true);
+
+  const R = S.radius;
+  if (v === 'free') {
+    camera = persp;
+    controls.object = persp;
+    controls.enableRotate = true;
+    const target = new THREE.Vector3(0, S.size.y / 2, 0);
+    persp.near = R / 200; persp.far = R * 200;
+    persp.position.copy(target).add(new THREE.Vector3(1.4, 0.9, 1.6).normalize().multiplyScalar(R * 3.2));
+    persp.up.set(0, 1, 0);
+    persp.lookAt(target);
+    controls.target.copy(target);
+    persp.updateProjectionMatrix();
+  } else {
+    camera = ortho;
+    controls.object = ortho;
+    controls.enableRotate = false;
+    const dir = v === 'iso' ? new THREE.Vector3(1, 1, 1).normalize() : new THREE.Vector3(0, 1, 0);
+    ortho.up.set(0, v === 'iso' ? 1 : 0, v === 'iso' ? 0 : -1);
+    const D = R * 10;
+    ortho.position.copy(dir).multiplyScalar(D);
+    ortho.lookAt(0, 0, 0);
+    ortho.near = Math.max(D - R * 6, 1e-4);
+    ortho.far = D + R * 6;
+    controls.target.set(0, 0, 0);
+    fitOrtho();
+  }
+  controls.update();
+  updateLabels();
+}
+
+function fitOrtho() {
+  if (camera !== ortho) { applyView(); return; }
+  ortho.updateMatrixWorld();
+  const inv = ortho.matrixWorldInverse;
+  const m = new THREE.Matrix4(), v = new THREE.Vector3();
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const targets = [];
+  if (model) model.traverse((o) => { if (o.visible && ((o.isMesh && !o.userData.isEdge) || o.userData.isCurve)) targets.push(o); });
+  let total = 0; targets.forEach((o) => total += o.geometry.attributes.position.count);
+  const stride = Math.max(1, Math.floor(total / 300000));
+  for (const o of targets) {
+    const pos = o.geometry.attributes.position;
+    m.multiplyMatrices(inv, o.matrixWorld);
+    for (let i = 0; i < pos.count; i += stride) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(m);
+      if (v.x < minX) minX = v.x; if (v.x > maxX) maxX = v.x;
+      if (v.y < minY) minY = v.y; if (v.y > maxY) maxY = v.y;
+    }
+  }
+  if (!isFinite(minX)) { minX = minY = -1; maxX = maxY = 1; }
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  const right = new THREE.Vector3().setFromMatrixColumn(ortho.matrixWorld, 0);
+  const upv = new THREE.Vector3().setFromMatrixColumn(ortho.matrixWorld, 1);
+  const shift = right.multiplyScalar(cx).add(upv.multiplyScalar(cy));
+  ortho.position.add(shift);
+  controls.target.add(shift);
+
+  const w = viewport.clientWidth || 1, h = viewport.clientHeight || 1, aspect = w / h;
+  const halfW = (maxX - minX) / 2, halfH = (maxY - minY) / 2;
+  S.halfH = Math.max(halfH, halfW / aspect, 1e-6) * 1.18;
+  ortho.zoom = 1;
+  setOrthoFrustum(aspect);
+}
+
+function setOrthoFrustum(aspect) {
+  ortho.left = -S.halfH * aspect; ortho.right = S.halfH * aspect;
+  ortho.top = S.halfH; ortho.bottom = -S.halfH;
+  ortho.updateProjectionMatrix();
+}
+
+function updateLabels() {
+  const turnDeg = (S.turn * 90) % 360;
+  const isAxo = S.view.startsWith('axo');
+  const view = VIEW_NAMES[S.view] + (isAxo && S.hRatio !== 1 ? ` · H×${S.hRatio.toFixed(2)}` : '') + (S.view !== 'free' ? ` · ROT ${turnDeg}°` : '');
+  $('tbView').textContent = view;
+  $('hud').innerHTML = `${view}<br>${S.view === 'free' ? '드래그: 회전 · Shift+드래그: 상자 선택 · 휠: 확대 · 우클릭: 이동' : '클릭·드래그: 부재 선택 · 휠: 확대 · 우클릭 드래그: 이동'} · Ctrl+Z 되돌리기`;
+  document.querySelectorAll('#viewSeg button').forEach((b) => b.classList.toggle('on', b.dataset.view === S.view));
+  document.querySelectorAll('#styleSeg button').forEach((b) => b.classList.toggle('on', b.dataset.style === S.style));
+  $('hRow').style.opacity = isAxo ? 1 : 0.4;
+  $('hRatio').disabled = !isAxo;
+}
+
+/* ============ 파일 불러오기 ============ */
+const rhinoLoader = new Rhino3dmLoader();
+let rhinoReady = null;
+function ensureRhino() {
+  if (!rhinoReady) {
+    rhinoReady = fetch(RHINO3DM_LOCAL + 'rhino3dm.js', { method: 'HEAD' })
+      .then((r) => (r.ok ? RHINO3DM_LOCAL : RHINO3DM_CDN))
+      .catch(() => RHINO3DM_CDN)
+      .then((path) => { rhinoLoader.setLibraryPath(path); });
+  }
+  return rhinoReady;
+}
+
+async function loadFile(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  const name = file.name.replace(/\.[^.]+$/, '');
+  const warn = $('warn'); warn.style.display = 'none';
+
+  if (ext === 'skp') {
+    warn.innerHTML = '<b>.skp는 바로 열 수 없어요.</b><br>SketchUp에서 <code>.dae</code>·<code>.obj</code>(Pro) 또는 <code>.stl</code>(Free)로 내보낸 뒤 올려 주세요.';
+    warn.style.display = 'block';
+    return;
+  }
+  loading(true);
+  try {
+    let obj, up = 'Y';
+    if (ext === '3dm') {
+      const buf = await file.arrayBuffer();
+      await ensureRhino();
+      obj = await new Promise((res, rej) => rhinoLoader.parse(buf, res, rej));
+      up = 'Z';
+    } else if (ext === 'obj') {
+      obj = new OBJLoader().parse(await file.text());
+    } else if (ext === 'stl') {
+      const geo = new STLLoader().parse(await file.arrayBuffer());
+      obj = new THREE.Group();
+      obj.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xcccccc })));
+      up = 'Z';
+    } else if (ext === 'glb' || ext === 'gltf') {
+      const gltf = await new GLTFLoader().parseAsync(await file.arrayBuffer(), '');
+      obj = gltf.scene;
+    } else if (ext === 'dae') {
+      const res = new ColladaLoader().parse(await file.text(), '');
+      if (!res) throw new Error('DAE 파일을 해석하지 못했습니다.');
+      obj = res.scene; // Z_UP은 로더가 Y-up으로 바꿔 줌
+    } else if (ext === 'fbx') {
+      obj = new FBXLoader().parse(await file.arrayBuffer(), '');
+    } else {
+      throw new Error(`지원하지 않는 형식입니다: .${ext}`);
+    }
+
+    const { n } = countMeshes(obj);
+    let hasCurve = false; obj.traverse((o) => { if (o.isLine) hasCurve = true; });
+    if (n === 0 && !hasCurve) {
+      if (ext === '3dm') {
+        warn.innerHTML = '<b>보이는 형상이 없어요.</b><br>Rhino에서 뷰를 음영 모드로 한 번 본 뒤 일반 <code>저장</code>(SaveSmall 아님)하거나, <code>Mesh</code> 명령으로 메시를 만들어 저장해 주세요.';
+      } else {
+        warn.innerHTML = '<b>파일 안에서 형상을 찾지 못했어요.</b> 다른 형식으로 내보내 보세요.';
+      }
+      warn.style.display = 'block';
+      return;
+    }
+    if (ext === '3dm' && n === 0 && hasCurve) {
+      warn.innerHTML = '곡선만 있고 면이 없어요. 면이 보이려면 렌더 메시가 저장된 파일이 필요합니다.';
+      warn.style.display = 'block';
+    }
+    setModel(obj, up, name);
+    toast(`불러옴: ${file.name}`);
+  } catch (err) {
+    console.error(err);
+    warn.innerHTML = `<b>불러오기 실패</b><br>${(err && err.message) || err}`;
+    warn.style.display = 'block';
+  } finally {
+    loading(false);
+  }
+}
+
+/* ============ 예제 모델 ============ */
+// 3층 철골조: 슬래브 · 바닥마감 · 철골보 · 기둥 · 코어 · 외피 패널
+function makeSample() {
+  const g = new THREE.Group();
+  const mats = {};
+  const mat = (c, name) => mats[name] || (mats[name] = Object.assign(new THREE.MeshStandardMaterial({ color: c }), { name }));
+  const box = (name, c, w, h, d, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c, name));
+    m.name = name; m.position.set(x, y + h / 2, z); g.add(m); return m;
+  };
+  const Wd = 15, Dp = 9, FH = 3.6, floors = 3;
+  const rr = (w, d, r) => {
+    const sh = new THREE.Shape(), x = -w / 2, z = -d / 2;
+    sh.moveTo(x + r, z); sh.lineTo(x + w - r, z); sh.absarc(x + w - r, z + r, r, -Math.PI / 2, 0, false);
+    sh.lineTo(x + w, z + d - r); sh.absarc(x + w - r, z + d - r, r, 0, Math.PI / 2, false);
+    sh.lineTo(x + r, z + d); sh.absarc(x + r, z + d - r, r, Math.PI / 2, Math.PI, false);
+    sh.lineTo(x, z + r); sh.absarc(x + r, z + r, r, Math.PI, Math.PI * 1.5, false);
+    return sh;
+  };
+  const outer = rr(Wd + 0.5, Dp + 0.5, 2.2);
+  const inner = rr(Wd + 0.26, Dp + 0.26, 2.08);
+  outer.holes.push(new THREE.Path(inner.getPoints(48).reverse()));
+  const skinGeo = new THREE.ExtrudeGeometry(outer, { depth: FH - 0.3, bevelEnabled: false, curveSegments: 24 });
+  skinGeo.rotateX(Math.PI / 2);          // 평면(XY)을 바닥(XZ)으로 눕히고 위로 세움
+  skinGeo.translate(0, FH - 0.3, 0);
+  box('site', 0xbdb6a6, Wd + 6, 0.3, Dp + 6, 0, -0.3, 0);
+  for (let f = 0; f < floors; f++) {
+    const y = f * FH;
+    box('slab', 0xcfc9bc, Wd, 0.25, Dp, 0, y, 0);
+    box('floor finish', 0xe9e2d2, Wd - 0.4, 0.05, Dp - 0.4, 0, y + 0.25, 0);
+    // 철골보 (다음 층 슬래브 아래)
+    for (const z of [-Dp / 2 + 0.3, 0, Dp / 2 - 0.3]) box('beam', 0x6f6a62, Wd, 0.45, 0.2, 0, y + FH - 0.45, z);
+    for (const x of [-Wd / 2 + 0.3, -2.5, 2.5, Wd / 2 - 0.3]) box('beam', 0x6f6a62, 0.2, 0.45, Dp, x, y + FH - 0.45, 0);
+    // 기둥
+    for (const x of [-Wd / 2 + 0.3, -2.5, 2.5, Wd / 2 - 0.3]) for (const z of [-Dp / 2 + 0.3, Dp / 2 - 0.3])
+      box('column', 0x8a847a, 0.3, FH - 0.75, 0.3, x, y + 0.3, z);
+    // 코어
+    box('core', 0xa9a294, 3, FH - 0.3, 3, -4.5, y + 0.3, -1.2);
+    // 외피: 모서리가 둥근 한 장짜리 곡면 띠 (하나의 객체)
+    const skin = new THREE.Mesh(skinGeo, mat(0xf3efe6, 'facade skin'));
+    skin.name = 'facade skin'; skin.position.y = y + 0.3; g.add(skin);
+    // 일부러 지저분하게: 앞면에 튀어나온 핀
+    for (let x = -6; x <= 6; x += 1.5) box('facade fin', 0xd8d2c4, 0.08, FH - 0.3, 0.35, x, y + 0.3, Dp / 2 + 0.42);
+  }
+  box('roof slab', 0xcfc9bc, Wd, 0.3, Dp, 0, floors * FH, 0);
+  return g;
+}
+
+/* ============ 내보내기 ============ */
+function drawTitleBlock(ctx, W, H, s) {
+  const rows = [['PROJECT', S.name], ['VIEW', $('tbView').textContent], ['DATE', new Date().toLocaleDateString('ko-KR')]];
+  const pad = 16 * s, rowH = 24 * s, labelW = 70 * s;
+  ctx.font = `${11 * s}px ui-monospace, Menlo, Consolas, monospace`;
+  let valW = 0;
+  rows.forEach(([, v]) => { valW = Math.max(valW, ctx.measureText(v).width); });
+  const boxW = labelW + valW + 20 * s, boxH = rowH * rows.length;
+  const x = W - boxW - pad, y = H - boxH - pad;
+  ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.fillRect(x, y, boxW, boxH);
+  ctx.strokeStyle = '#1b1b1a'; ctx.lineWidth = 1 * s; ctx.strokeRect(x, y, boxW, boxH);
+  ctx.beginPath(); ctx.moveTo(x + labelW, y); ctx.lineTo(x + labelW, y + boxH);
+  for (let i = 1; i < rows.length; i++) { ctx.moveTo(x, y + rowH * i); ctx.lineTo(x + boxW, y + rowH * i); }
+  ctx.stroke();
+  ctx.textBaseline = 'middle';
+  rows.forEach(([k, v], i) => {
+    const cy = y + rowH * i + rowH / 2;
+    ctx.fillStyle = '#77736a'; ctx.fillText(k, x + 8 * s, cy);
+    ctx.fillStyle = '#1b1b1a'; ctx.fillText(v, x + labelW + 8 * s, cy);
+  });
+}
+
+async function exportPNG() {
+  const scale = +$('scale').value;
+  const transparent = $('transp').checked;
+  const prevPR = renderer.getPixelRatio();
+  const w = viewport.clientWidth, h = viewport.clientHeight;
+  const maxSide = renderer.capabilities.maxTextureSize || 8192;
+  const pr = Math.min(scale, maxSide / Math.max(w, h)); // 화면 CSS 픽셀 기준 배율
+
+  const prevBg = scene.background;
+  renderer.setPixelRatio(pr);
+  renderer.setSize(w, h, false);
+  if (transparent) { scene.background = null; renderer.setClearColor(0x000000, 0); }
+  renderer.render(scene, camera);
+
+  const src = renderer.domElement;
+  const out = document.createElement('canvas');
+  out.width = src.width; out.height = src.height;
+  const ctx = out.getContext('2d');
+  ctx.drawImage(src, 0, 0);
+  if ($('tb').checked) drawTitleBlock(ctx, out.width, out.height, out.width / w);
+
+  scene.background = prevBg;
+  renderer.setClearColor(0x000000, 1);
+  renderer.setPixelRatio(prevPR);
+  renderer.setSize(w, h, false);
+  renderer.render(scene, camera);
+
+  const safe = (S.name || 'model').replace(/[^\w\-가-힣]+/g, '_');
+  const filename = `${safe}_${S.view}_rot${(S.turn * 90) % 360}.png`;
+  if (!downloads && window.claude && typeof window.claude.use === 'function') {
+    try { downloads = await window.claude.use('downloads'); } catch (e) { downloads = null; }
+  }
+  out.toBlob(async (blob) => {
+    const size = `${out.width}×${out.height}px`;
+    if (downloads) {
+      try {
+        await downloads.save({ filename, data: blob });
+        toast(`저장됨: ${size}`);
+      } catch (err) {
+        console.warn(err);
+        toast('저장이 취소되었거나 허용되지 않았어요.');
+      }
+      return;
+    }
+    const a = document.createElement('a');
+    a.download = filename;
+    a.href = URL.createObjectURL(blob);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast(`저장됨: ${size}`);
+  }, 'image/png');
+}
+
+/* ============ 3D 모델 내보내기 (분해·정리된 상태 그대로) ============ */
+async function saveBlob(blob, filename, okMsg) {
+  if (!downloads && window.claude && typeof window.claude.use === 'function') {
+    try { downloads = await window.claude.use('downloads'); } catch (e) { downloads = null; }
+  }
+  if (downloads) {
+    try { await downloads.save({ filename, data: blob }); toast(okMsg); }
+    catch (err) { console.warn(err); toast('저장이 취소되었거나 허용되지 않았어요.'); }
+    return;
+  }
+  const a = document.createElement('a');
+  a.download = filename; a.href = URL.createObjectURL(blob); a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(okMsg);
+}
+
+let rhinoMain = null;
+async function getRhino() {
+  if (!rhinoMain) {
+    await ensureRhino();
+    const path = rhinoLoader.libraryPath;
+    if (!window.rhino3dm) {
+      await new Promise((res, rej) => {
+        const sc = document.createElement('script'); sc.src = path + 'rhino3dm.js'; sc.onload = res; sc.onerror = rej;
+        document.head.appendChild(sc);
+      });
+    }
+    rhinoMain = await window.rhino3dm({ locateFile: (f) => path + f });
+  }
+  return rhinoMain;
+}
+
+const LAYERS = {
+  envelope: { name: '외피', color: [200, 90, 40] },
+  plate: { name: '바닥판·보·마감', color: [120, 120, 120] },
+  fixed: { name: '기둥·코어·기타', color: [40, 40, 40] },
+  guide: { name: '분해 보조선', color: [170, 170, 170] },
+};
+
+// 화면 그대로의 분해 상태를 원래 파일 좌표로 되돌려 모음 (엑소노 전단·보기 회전은 빼고)
+function collectExport(zUp) {
+  const roleOf = new Map(parts.map((p) => [p.mesh, p.role]));
+  const keepShear = shear.matrix.clone(), keepTurn = turn.rotation.y;
+  shear.matrix.identity(); turn.rotation.set(0, 0, 0);
+  scene.updateMatrixWorld(true);
+  const toFile = upFix.matrixWorld.clone().invert();
+  const srcUp = S.upAxis === 'auto' ? S.fileUp : S.upAxis;
+  const fix = new THREE.Matrix4();
+  if (zUp && srcUp === 'Y') fix.makeRotationX(Math.PI / 2);
+  if (!zUp && srcUp === 'Z') fix.makeRotationX(-Math.PI / 2);
+  const meshes = [], lines = [];
+  model.traverse((o) => {
+    if (!o.isMesh || o.userData.isEdge || !o.geometry || !o.visible) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', o.geometry.attributes.position.clone());
+    if (o.geometry.index) g.setIndex(o.geometry.index.clone());
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(fix, toFile).multiply(o.matrixWorld));
+    g.computeVertexNormals();
+    meshes.push({ geo: g, role: roleOf.get(o) || 'fixed', name: o.name || '' });
+  });
+  guides.children.forEach((ls) => {
+    const g = ls.geometry.clone();
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(fix, toFile).multiply(ls.matrixWorld));
+    const a = g.attributes.position.array;
+    for (let i = 0; i < a.length; i += 6) lines.push([[a[i], a[i + 1], a[i + 2]], [a[i + 3], a[i + 4], a[i + 5]]]);
+    g.dispose();
+  });
+  shear.matrix.copy(keepShear); turn.rotation.y = keepTurn;
+  shear.matrixWorldNeedsUpdate = true; scene.updateMatrixWorld(true);
+  return { meshes, lines };
+}
+
+async function export3D() {
+  if (!model) return;
+  const fmt = $('fmt3d').value;
+  const safe = (S.name || 'model').replace(/[^\w\-가-힣]+/g, '_');
+  loading(true);
+  try {
+    if (fmt === '3dm') {
+      const rh = await getRhino();
+      // rhino3dm이 three(Y-up) 메시를 Z-up으로 돌려 주므로 메시는 Y-up으로 넘기고, 선은 직접 Z-up으로 바꿈
+      const { meshes, lines: linesY } = collectExport(false);
+      const lines = linesY.map((ab) => ab.map(([x, y, z]) => [x, -z, y]));
+      const doc = new rh.File3dm();
+      const li = {};
+      for (const [k, L] of Object.entries(LAYERS)) {
+        const layer = new rh.Layer(); layer.name = L.name;
+        layer.color = { r: L.color[0], g: L.color[1], b: L.color[2], a: 255 };
+        li[k] = doc.layers().add(layer);
+      }
+      for (const m of meshes) {
+        const json = m.geo.toJSON();
+        const rm = rh.Mesh.createFromThreejsJSON(json);
+        if (!rm) continue;
+        const at = new rh.ObjectAttributes(); at.layerIndex = li[m.role] ?? li.fixed; if (m.name) at.name = m.name;
+        doc.objects().add(rm, at);
+        m.geo.dispose();
+      }
+      const ga = new rh.ObjectAttributes(); ga.layerIndex = li.guide;
+      for (const [a, b] of lines) doc.objects().add(new rh.LineCurve(a, b), ga);
+      const bytes = doc.toByteArray();
+      await saveBlob(new Blob([bytes], { type: 'application/octet-stream' }), `${safe}_분해.3dm`, `3dm 저장됨 · 객체 ${meshes.length + lines.length}개`);
+    } else {
+      const { meshes, lines } = collectExport(false);
+      let out = `# AXO export: ${S.name}\n`, vo = 1;
+      const groupBy = {};
+      meshes.forEach((m) => { (groupBy[m.role] = groupBy[m.role] || []).push(m); });
+      for (const [role, list] of Object.entries(groupBy)) {
+        list.forEach((m, n) => {
+          out += `g ${LAYERS[role].name.replace(/\s/g, '_')}_${n + 1}\n`;
+          const p = m.geo.attributes.position.array;
+          for (let i = 0; i < p.length; i += 3) out += `v ${p[i].toFixed(5)} ${p[i + 1].toFixed(5)} ${p[i + 2].toFixed(5)}\n`;
+          const idx = m.geo.index ? m.geo.index.array : null, cnt = idx ? idx.length : p.length / 3;
+          for (let i = 0; i < cnt; i += 3) {
+            const a = idx ? idx[i] : i, b = idx ? idx[i + 1] : i + 1, c = idx ? idx[i + 2] : i + 2;
+            out += `f ${a + vo} ${b + vo} ${c + vo}\n`;
+          }
+          vo += p.length / 3;
+          m.geo.dispose();
+        });
+      }
+      if (lines.length) {
+        out += `g ${LAYERS.guide.name.replace(/\s/g, '_')}\n`;
+        for (const [a, b] of lines) { out += `v ${a.join(' ')}\nv ${b.join(' ')}\nl ${vo} ${vo + 1}\n`; vo += 2; }
+      }
+      await saveBlob(new Blob([out], { type: 'text/plain' }), `${safe}_분해.obj`, `obj 저장됨 · 객체 ${meshes.length}개`);
+    }
+  } catch (err) {
+    console.error(err);
+    toast('3D 모델을 저장하지 못했어요: ' + ((err && err.message) || err), 4000);
+  } finally { loading(false); }
+}
+
+/* ============ UI 연결 ============ */
+document.querySelectorAll('#viewSeg button').forEach((b) => b.onclick = () => { S.view = b.dataset.view; applyView(); });
+document.querySelectorAll('#styleSeg button').forEach((b) => b.onclick = () => { S.style = b.dataset.style; applyStyle(); updateLabels(); });
+$('turnL').onclick = () => { S.turn = (S.turn + 3) % 4; applyView(); };
+$('turnR').onclick = () => { S.turn = (S.turn + 1) % 4; applyView(); };
+$('hRatio').oninput = (e) => { S.hRatio = +e.target.value; $('hOut').textContent = S.hRatio.toFixed(2); applyView(); };
+$('exV').oninput = (e) => { S.exV = +e.target.value; $('exVOut').textContent = S.exV.toFixed(2); applyExplode(); };
+$('exH').oninput = (e) => { S.exH = +e.target.value; $('exHOut').textContent = S.exH.toFixed(2); applyExplode(); };
+$('exV').onchange = $('exH').onchange = () => applyView();
+$('guides').onchange = (e) => { S.guides = e.target.checked; applyExplode(); };
+$('splitBtn').onclick = () => splitConnected(true);
+$('edges').onchange = (e) => { S.edges = e.target.checked; applyStyle(); };
+$('lw').oninput = (e) => { S.lineWidth = +e.target.value; edgeMat.linewidth = S.lineWidth; $('lwOut').textContent = S.lineWidth; };
+$('ang').oninput = (e) => { $('angOut').textContent = e.target.value + '°'; };
+$('ang').onchange = (e) => { S.edgeAngle = +e.target.value; buildEdges(); applyStyle(); };
+$('cLine').oninput = (e) => { edgeMat.color.set(e.target.value); curveMat.color.set(e.target.value); guideMat.color.set(e.target.value); };
+$('cFill').oninput = (e) => { fillMat.color.set(e.target.value); };
+$('cBg').oninput = (e) => { scene.background.set(e.target.value); };
+$('upAxis').onchange = (e) => { S.upAxis = e.target.value; build(); };
+$('sectors').onchange = (e) => { S.sectors = +e.target.value; build(); };
+$('shaftOn').onchange = (e) => { S.shaft = e.target.checked; if (!S.shaft) selectShaft(null); applyStyle(); drawShafts(); };
+$('shaftColor').oninput = (e) => { shaftMat.color.set(e.target.value); applyStyle(); };
+// 계단 색 기둥 하나 골라 길이 조절 (기둥마다 따로)
+const fmtLen = (v) => (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
+function selectShaft(key) {
+  selShaft = key;
+  shafts.children.forEach((c) => { c.material = c.userData.shaftKey === key ? shaftSelMat : shaftMat; });
+  $('shaftBox').style.display = key ? 'block' : 'none';
+  if (!key) return;
+  const keys = shafts.children.map((c) => c.userData.shaftKey);
+  $('sbNext').style.display = keys.length > 1 ? '' : 'none';
+  $('sbInfo').textContent = (keys.length > 1 ? `기둥 ${keys.indexOf(key) + 1} / ${keys.length} · ` : '') + '+ 늘이기 · − 줄이기';
+  const a = shaftAdj.get(key) || { top: 0, bot: 0 };
+  $('sbTop').value = a.top; $('sbTopOut').textContent = fmtLen(a.top);
+  $('sbBot').value = a.bot; $('sbBotOut').textContent = fmtLen(a.bot);
+}
+const setAdj = (k, v) => {
+  if (!selShaft) return;
+  const a = Object.assign({ top: 0, bot: 0 }, shaftAdj.get(selShaft)); a[k] = v; shaftAdj.set(selShaft, a);
+  $(k === 'top' ? 'sbTopOut' : 'sbBotOut').textContent = fmtLen(v);
+  drawShafts();
+};
+$('sbTop').oninput = (e) => setAdj('top', +e.target.value);
+$('sbBot').oninput = (e) => setAdj('bot', +e.target.value);
+$('sbReset').onclick = () => { if (selShaft) { shaftAdj.delete(selShaft); drawShafts(); selectShaft(selShaft); } };
+$('sbClose').onclick = () => selectShaft(null);
+$('sbNext').onclick = () => { const keys = shafts.children.map((c) => c.userData.shaftKey); if (keys.length) selectShaft(keys[(keys.indexOf(selShaft) + 1) % keys.length]); };
+$('shaftLenBtn').onclick = () => {
+  if (!S.shaft) { S.shaft = true; $('shaftOn').checked = true; applyStyle(); drawShafts(); }
+  const k = shafts.children[0] && shafts.children[0].userData.shaftKey;
+  if (!k) { toast('계단 색 기둥이 없어요. 계단을 고른 뒤 \'수직 동선\'을 켜 주세요.', 3500); return; }
+  selectPart(null); selectShaft(selShaft && shafts.children.some((c) => c.userData.shaftKey === selShaft) ? selShaft : k);
+};
+$('shaftOp').oninput = (e) => { shaftMat.opacity = +e.target.value; $('shaftOpOut').textContent = Math.round(e.target.value * 100) + '%'; };
+$('autoGlass').onchange = (e) => {
+  S.autoGlass = e.target.checked;
+  for (const p of parts) { p.auto.mat = S.autoGlass && isGlass(p.mesh) ? 'glass' : 'base'; resolvePart(p); }
+  applyStyle(); updateInfo();
+};
+$('pbMats').innerHTML = MAT_LIST.map((m) => `<button data-mat="${m.key}"><i style="background:${m.color === null ? '#fff' : '#' + m.color.toString(16).padStart(6, '0')};${m.opacity ? 'opacity:.6' : ''}"></i>${m.name}</button>`).join('');
+document.querySelectorAll('#pbMats button').forEach((b) => b.onclick = () => setOverride({ mat: b.dataset.mat }));
+$('hideJunk').onchange = (e) => { S.hideJunk = e.target.checked; build(); };
+$('envCut').onchange = (e) => { S.envFloor = e.target.value === 'floor'; build(); };
+$('cleanEnv').onchange = (e) => { S.cleanEnv = e.target.checked; build(); };
+$('pName').oninput = (e) => { S.name = e.target.value; $('tbName').textContent = S.name; };
+$('sampleBtn').onclick = () => { $('upAxis').value = 'auto'; S.upAxis = 'auto'; setModel(makeSample(), 'Y', '예제 모델'); };
+$('fitBtn').onclick = () => applyView();
+$('exportBtn').onclick = exportPNG;
+// 부재 고르기: 클릭 / 드래그 상자 (왼→오른쪽: 상자 안에 다 들어간 것, 오른→왼쪽: 상자에 걸친 것 — Rhino·CAD와 같음)
+{
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  const el = renderer.domElement, rectEl = $('selRect');
+  let down = null, boxing = false;
+  // 직교 보기에서는 그냥 드래그, 자유 시점에서는 Shift+드래그가 상자 선택 (그냥 드래그는 회전)
+  // 계단 색 기둥을 잡고 위아래로 끌면 길이 조절: 기둥 위쪽 절반을 잡으면 위 끝, 아래쪽 절반이면 아래 끝
+  let shaftDrag = null;
+  const shaftAt = (e) => {
+    if (!S.shaft || !shafts.children.length) return null;
+    const r = el.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    // 기둥은 반투명이라 슬래브 뒤에서도 보이므로, 광선이 기둥을 지나면 기둥을 고름 (단, 맨 앞이 계단 자체면 계단)
+    const hits = ray.intersectObjects([...parts.filter((p) => p.mesh.visible).map((p) => p.mesh), ...shafts.children], false);
+    const sh = hits.find((h) => h.object.userData.shaftKey);
+    if (!sh) return null;
+    if (hits[0].object.userData.shaft && !hits[0].object.userData.shaftKey) return null;
+    return sh;
+  };
+  el.addEventListener('pointerdown', (e) => {
+    down = { x: e.clientX, y: e.clientY, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey };
+    shaftDrag = null;
+    const sh = e.button === 0 && !down.shift && !down.ctrl ? shaftAt(e) : null;
+    if (sh) {
+      const m = sh.object; m.geometry.computeBoundingBox();
+      const bb = m.geometry.boundingBox, loc = m.worldToLocal(sh.point.clone());
+      const end = loc.y > (bb.min.y + bb.max.y) / 2 ? 'top' : 'bot';
+      // 화면에서 1px 끌 때 높이가 얼마나 바뀌는지
+      const r = el.getBoundingClientRect(), c = bb.getCenter(new THREE.Vector3());
+      const a = m.localToWorld(c.clone()).project(camera), b2 = m.localToWorld(c.clone().setY(c.y + 1)).project(camera);
+      const pxPerUnit = Math.max(Math.abs((b2.y - a.y) / 2 * r.height), 1e-6);
+      const key = m.userData.shaftKey, adj = Object.assign({ top: 0, bot: 0 }, shaftAdj.get(key));
+      shaftDrag = { key, end, start: adj[end], pxPerUnit };
+      selectPart(null); selectShaft(key);
+      controls.enabled = false; boxing = false;
+      e.stopPropagation();
+      el.style.cursor = 'ns-resize';
+      return;
+    }
+    boxing = e.button === 0 && model && (S.view !== 'free' || e.shiftKey);
+    if (boxing) controls.enabled = false;
+  }, { capture: true });
+  el.addEventListener('pointermove', (e) => {
+    if (down || !S.shaft || !shafts.children.length) return;
+    el.style.cursor = shaftAt(e) ? 'ns-resize' : '';
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (down && shaftDrag) {
+      const Hs = Math.max((S.size && S.size.y) || 1, 1e-6);
+      const dUnits = (down.y - e.clientY) / shaftDrag.pxPerUnit;   // 위로 끌면 +
+      let v = shaftDrag.start + (shaftDrag.end === 'top' ? dUnits : -dUnits) / Hs;
+      v = Math.max(-0.5, Math.min(1, v));
+      const a = Object.assign({ top: 0, bot: 0 }, shaftAdj.get(shaftDrag.key)); a[shaftDrag.end] = v; shaftAdj.set(shaftDrag.key, a);
+      drawShafts(); selectShaft(shaftDrag.key);
+      return;
+    }
+    if (!down || !boxing) return;
+    const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    if (Math.hypot(dx, dy) < 5) { rectEl.style.display = 'none'; return; }
+    const r = $('stage').getBoundingClientRect();
+    rectEl.style.display = 'block';
+    rectEl.style.left = Math.min(e.clientX, down.x) - r.left + 'px';
+    rectEl.style.top = Math.min(e.clientY, down.y) - r.top + 'px';
+    rectEl.style.width = Math.abs(dx) + 'px'; rectEl.style.height = Math.abs(dy) + 'px';
+    rectEl.classList.toggle('cross', dx < 0);
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!down) return;
+    if (shaftDrag) { shaftDrag = null; down = null; controls.enabled = true; el.style.cursor = ''; return; }
+    const d = down; down = null;
+    const wasBox = boxing; boxing = false; controls.enabled = true;
+    rectEl.style.display = 'none';
+    if (!model || e.target !== el && !wasBox) return;
+    const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+    const add = d.shift || d.ctrl;
+    const r = el.getBoundingClientRect();
+    if (moved <= 4) {
+      if (e.target !== el) return;
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      const hit = ray.intersectObjects([...parts.filter((p) => p.mesh.visible).map((p) => p.mesh), ...(S.shaft ? shafts.children : [])], false)[0];
+      if (selShaft) selectShaft(null);
+      const p = hit ? parts.find((q) => q.mesh === hit.object) : null;
+      if (add) { if (p) selectPart(p, true); } else selectPart(p || null);
+      return;
+    }
+    if (!wasBox) return;
+    // 상자 선택
+    const x0 = Math.min(d.x, e.clientX) - r.left, x1 = Math.max(d.x, e.clientX) - r.left;
+    const y0 = Math.min(d.y, e.clientY) - r.top, y1 = Math.max(d.y, e.clientY) - r.top;
+    const crossing = e.clientX < d.x;
+    scene.updateMatrixWorld(true);
+    const v = new THREE.Vector3(), hits = [];
+    for (const p of parts) {
+      if (!p.mesh.visible) continue;
+      const g = p.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox();
+      const bb = g.boundingBox;
+      let sx0 = Infinity, sx1 = -Infinity, sy0 = Infinity, sy1 = -Infinity;
+      for (let c = 0; c < 8; c++) {
+        v.set(c & 1 ? bb.max.x : bb.min.x, c & 2 ? bb.max.y : bb.min.y, c & 4 ? bb.max.z : bb.min.z)
+          .applyMatrix4(p.mesh.matrixWorld).project(camera);
+        const sx = (v.x + 1) / 2 * r.width, sy = (1 - v.y) / 2 * r.height;
+        sx0 = Math.min(sx0, sx); sx1 = Math.max(sx1, sx); sy0 = Math.min(sy0, sy); sy1 = Math.max(sy1, sy);
+      }
+      const inside = sx0 >= x0 && sx1 <= x1 && sy0 >= y0 && sy1 <= y1;
+      const touch = sx1 >= x0 && sx0 <= x1 && sy1 >= y0 && sy0 <= y1;
+      if (crossing ? touch : inside) hits.push(p);
+    }
+    if (!add) clearSel();
+    hits.forEach((p) => { if (!sel.includes(p)) selectPart(p, true); });
+    if (!hits.length) selectPart(null, add);
+    toast(hits.length ? `${hits.length}개 선택 (${crossing ? '걸친 것' : '안에 들어간 것'})` : '고른 부재가 없어요');
+  });
+}
+
+// ---- 되돌리기(Ctrl+Z) / 다시 하기(Ctrl+Y, Ctrl+Shift+Z): 직접 고친 내용만 기록 ----
+function snapshot() {
+  return { ov: [...overrides].map(([k, v]) => [k, { level: v.level, dir: v.dir ? v.dir.clone() : undefined, lift: v.lift, mat: v.mat, shaft: v.shaft }]), ns: [...noSplit], hd: [...hidden], ef: [...envForce] };
+}
+function pushHistory() { hist.past.push(snapshot()); if (hist.past.length > 200) hist.past.shift(); hist.future = []; }
+function restore(sn) {
+  const ef = sn.ef || [];
+  const nsChanged = sn.ns.length !== noSplit.size || sn.ns.some((k) => !noSplit.has(k))
+    || ef.length !== envForce.size || ef.some(([k, v]) => envForce.get(k) !== v);
+  envForce.clear(); ef.forEach(([k, v]) => envForce.set(k, v));
+  overrides.clear();
+  sn.ov.forEach(([k, v]) => { const o = {}; if (v.level !== undefined) o.level = v.level; if (v.dir) o.dir = v.dir.clone(); if (v.lift !== undefined) o.lift = v.lift; if (v.mat !== undefined) o.mat = v.mat; if (v.shaft !== undefined) o.shaft = v.shaft; overrides.set(k, o); });
+  noSplit.clear(); sn.ns.forEach((k) => noSplit.add(k));
+  hidden.clear(); (sn.hd || []).forEach((k) => hidden.add(k));
+  if (nsChanged) { build(); return; }
+  for (const p of parts) { resolvePart(p); p.mesh.visible = !hidden.has(p.key); }
+  updateHiddenUI(); applyStyle();
+  applyExplode(); refreshPartBox();
+}
+function undo() { if (!hist.past.length) { toast('되돌릴 내용이 없어요'); return; } hist.future.push(snapshot()); restore(hist.past.pop()); toast('되돌림'); }
+function redo() { if (!hist.future.length) { toast('다시 할 내용이 없어요'); return; } hist.past.push(snapshot()); restore(hist.future.pop()); toast('다시 함'); }
+window.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (mod && k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+  else if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); redo(); }
+  else if (k === 'escape') selectPart(null);
+  else if ((k === 'delete' || k === 'backspace') && sel.length) { e.preventDefault(); deleteSelected(); }
+});
+$('pbClose').onclick = () => selectPart(null);
+$('pbDelete').onclick = deleteSelected;
+$('pbEnv').onclick = () => {
+  const toEnv = !sel.every((q) => q.role === 'envelope');
+  const ids = new Set(); sel.forEach((q) => srcsOf(q.mesh).forEach((x) => ids.add(x)));
+  if (!ids.size) { toast('이 부재는 바꿀 수 없어요'); return; }
+  pushHistory();
+  ids.forEach((x) => envForce.set(x, toEnv));
+  selectPart(null); build();
+  toast(toEnv ? '외피로 지정했어요. 방향별로 떨어집니다.' : '외피에서 뺐어요. 자기 층을 따라 움직입니다.');
+};
+$('pbShaft').onclick = () => { const on = !sel.every((q) => q.shaft); setOverride({ shaft: on }); };
+$('unhideBtn').onclick = () => {
+  pushHistory();
+  hidden.clear();
+  parts.forEach((p) => { p.mesh.visible = true; });
+  applyExplode(); updateHiddenUI(); toast('지운 부재를 모두 되살렸어요.');
+};
+$('diagBtn').onclick = async () => {
+  const f = (v) => +v.toFixed(2);
+  const rows = parts.slice().sort((a, b) => a.box.min.y - b.box.min.y).slice(0, 800).map((p) =>
+    [p.mesh.name || '-', p.role, p.level + 1, f(p.box.min.y), f(p.box.max.y), f(p.box.max.x - p.box.min.x), f(p.box.max.z - p.box.min.z)].join('|'));
+  const txt = `AXO 분류 정보 · ${S.name} · 층 ${S.levels} · 부재 ${parts.length}\n이름|역할|층|아래|위|가로|세로\n` + rows.join('\n');
+  const ta = $('diagOut'); ta.value = txt; ta.style.display = 'block';
+  try { await navigator.clipboard.writeText(txt); toast('복사됨. 채팅에 붙여 넣어 주세요.'); }
+  catch (e) { ta.select(); toast('아래 글상자 내용을 복사해서 채팅에 붙여 넣어 주세요.', 4000); }
+};
+$('pbUp').onclick = () => setOverride({ level: (p) => Math.min((S.levels || 1) + 3, p.level + 1) });
+$('pbDown').onclick = () => setOverride({ level: (p) => Math.max(0, p.level - 1) });
+document.querySelectorAll('#pbDirs button').forEach((b) => b.onclick = () => {
+  const k = +b.dataset.k;
+  setOverride({ dir: k < 0 ? new THREE.Vector3() : (S.axes ? S.axes[k].clone() : new THREE.Vector3()) });
+});
+$('pbGroup').onclick = () => { if (selected) setOverride({ level: selected.level, dir: selected.dir.clone() }); toast('한 덩어리로 묶었어요. 같은 층·방향으로 함께 움직입니다.'); };
+$('pbWhole').onclick = () => {
+  pushHistory();
+  const keys = new Set(sel.map((q) => q.mesh.userData.srcKey).filter(Boolean));
+  keys.forEach((k) => noSplit.add(k));
+  selectPart(null); build();
+  toast('층마다 자르지 않고 한 덩어리로 되돌렸어요.');
+};
+$('pbReset').onclick = () => {
+  pushHistory();
+  let efChanged = false;
+  for (const p of sel) srcsOf(p.mesh).forEach((x) => { if (envForce.delete(x)) efChanged = true; });
+  if (efChanged) { for (const p of sel) overrides.delete(p.key); selectPart(null); build(); return; }
+  for (const p of sel) { overrides.delete(p.key); resolvePart(p); }
+  applyStyle();
+  applyExplode(); refreshPartBox();
+};
+$('export3dBtn').onclick = export3D;
+
+const drop = $('drop'), input = $('fileInput');
+drop.onclick = () => input.click();
+drop.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') input.click(); };
+input.onchange = () => { if (input.files[0]) loadFile(input.files[0]); input.value = ''; };
+
+let dragDepth = 0;
+window.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; $('dropOverlay').style.display = 'flex'; drop.classList.add('over'); });
+window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('dropOverlay').style.display = 'none'; drop.classList.remove('over'); } });
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => {
+  e.preventDefault(); dragDepth = 0;
+  $('dropOverlay').style.display = 'none'; drop.classList.remove('over');
+  const f = e.dataTransfer.files[0]; if (f) loadFile(f);
+});
+
+/* ============ Claude 웹사이트에서 열렸을 때: 다운로드 기능 ============ */
+let downloads = null;
+if (window.claude && typeof window.claude.use === 'function') {
+  window.claude.use('downloads').then((d) => { downloads = d; }).catch(() => {});
+}
+
+/* ============ 크기 · 루프 ============ */
+function resize() {
+  const w = viewport.clientWidth || 1, h = viewport.clientHeight || 1;
+  renderer.setSize(w, h);
+  edgeMat.resolution.set(w, h);
+  persp.aspect = w / h; persp.updateProjectionMatrix();
+  setOrthoFrustum(w / h);
+}
+new ResizeObserver(resize).observe(viewport);
+
+$('tbDate').textContent = new Date().toLocaleDateString('ko-KR');
+resize();
+setModel(makeSample(), 'Y', '예제 모델');
+
+renderer.setAnimationLoop(() => {
+  controls.update();
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
